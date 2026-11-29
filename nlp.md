@@ -1,11 +1,14 @@
 # Adding NLP to the CO-PO Attainment System
 
-**Status:** proposal only. Nothing here is built. v1 has no NLP: course-exit surveys store only a
-1–5 rating per CO (`api/services/surveys.py`), so there is no text to analyse yet.
+**Status:** proposal only, kept as history. Nothing here is built. Since the faculty-only redesign
+of 29 Nov 2026 the system has no course-exit surveys, no indirect attainment and no improvement
+actions, so features 1-3 below (and Phases 1-3) no longer apply. Features 4-6 (question, CO
+statement and CO-PO suggestions) would still fit, as suggestions in Step 1 · Setup.
 
 This document explains where NLP fits, what it should and should not do, and how to add it in
-phases without breaking the existing design rules: PostgreSQL is the source of truth, MongoDB holds
-surveys, rules live in `attainment_config`, and only synthetic data is committed.
+phases without breaking the design rules of the time: PostgreSQL is the source of truth, MongoDB
+held surveys (now only the audit log), rules live in `attainment_config`, and only synthetic data is
+committed.
 
 ## Where NLP adds value
 
