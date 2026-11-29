@@ -11,7 +11,7 @@ Three features go beyond automation: **answer-sheet OCR**, **early-warning predi
 **prerequisite-aware root-cause analysis**. The calculation rules live in the database, versioned,
 and every change goes into a tamper-evident audit log.
 
-**Status (29 Nov 2026):** the faculty-only design is built on `feat/faculty-redesign`; 110 tests
+**Status (29 Nov 2026):** the faculty-only design is on `main`; 111 tests
 pass ([docs/test-report.md](docs/test-report.md)).
 
 - Build history and decisions: [implementation.md](implementation.md)
@@ -120,26 +120,107 @@ tests/           pytest suites
 docs/            API contract, ER diagram, test report, evaluations
 ```
 
-## Quick start
+## Run it on your own computer
 
-Prerequisites: PostgreSQL 16, MongoDB 8 on `localhost:27017`, Python 3.11+, Node 20+ and Tesseract 5
-(`winget install UB-Mannheim.TesseractOCR`; set `TESSERACT_CMD` in `.env` if it is not in the
-default folder).
+Written for Windows 10/11 (PowerShell). macOS/Linux notes are at the end of this section. The first
+setup takes about 30-40 minutes, most of it installing software; after that, starting the app is
+one command.
+
+### 1. Install the software (once)
+
+| Software | Why it is needed | Windows install |
+| --- | --- | --- |
+| Git | to download the project | `winget install Git.Git` |
+| Python 3.11 | runs the backend | `winget install Python.Python.3.11` |
+| Node.js 20 LTS | builds the web pages | `winget install OpenJS.NodeJS.LTS` |
+| PostgreSQL 16 | the main database | `winget install PostgreSQL.PostgreSQL.16` |
+| MongoDB Community 8 | stores the tamper-evident audit log | `winget install MongoDB.Server` |
+| Tesseract OCR 5 | reads the scanned answer sheets | `winget install UB-Mannheim.TesseractOCR` |
+
+- **PostgreSQL:** the installer asks for a password for the `postgres` user. Write it down; you
+  need it in step 3. Keep the default port 5432.
+- **MongoDB:** install it as a Windows service (the default), so it runs on `localhost:27017`.
+- Close and reopen PowerShell after installing, so the new programs are on the PATH.
+- Check: `python --version` (3.11.x), `node --version` (v20+), `git --version`.
+
+Both databases run as Windows services. If a step later says it cannot connect, open
+**Services** (Win + R, `services.msc`) and start `postgresql-x64-16` and `MongoDB`.
+
+### 2. Download the project and its libraries
 
 ```powershell
+git clone https://github.com/dreamybear66/CO-PO-Attainment-system.git
+cd CO-PO-Attainment-system
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-copy .env.example .env                               # fill in passwords, JWT_SECRET, DEMO_PASSWORD
-
-.\.venv\Scripts\python.exe -m scripts.setup_db       # roles + database (uses the superuser password)
-.\.venv\Scripts\python.exe -m scripts.demo           # schema, demo data, compute, audit chain
-.\.venv\Scripts\python.exe -m scripts.train_digits   # once: digit model for the OCR (a few minutes)
-
 cd web; npm install; npm run build; cd ..
+```
+
+If PowerShell refuses to run scripts, run once:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+### 3. Fill in the settings file `.env`
+
+```powershell
+copy .env.example .env
+notepad .env
+```
+
+| Setting | What to put |
+| --- | --- |
+| `PG_SUPERUSER_PASSWORD` | the `postgres` password you chose while installing PostgreSQL |
+| `PG_OWNER_PASSWORD`, `PG_API_PASSWORD` | any two new passwords (the setup creates these database users) |
+| `JWT_SECRET` | a long random text; make one with `.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"` |
+| `DEMO_PASSWORD` | the password the four demo faculty logins will use, e.g. `demo1234` |
+| `TESSERACT_CMD` | leave as is if Tesseract is in `C:\Program Files\Tesseract-OCR\` |
+
+Leave the other lines as they are. Never share or commit `.env`.
+
+### 4. Create the database and the demo data (once)
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.setup_db       # database users + the copo database
+.\.venv\Scripts\python.exe -m scripts.train_digits   # handwriting model for the OCR (needs internet, ~5 min)
+.\.venv\Scripts\python.exe -m scripts.demo           # tables, demo classes, marks, results, sample scans (~1 min)
+```
+
+`train_digits` downloads the MNIST handwritten digits once and trains the model the OCR uses; the
+demo step then also uses those digits to write the sample scanned PDFs into `samples/`.
+
+### 5. Start the app (every time)
+
+```powershell
 .\.venv\Scripts\uvicorn.exe api.main:app --port 8000
 ```
 
-Open http://localhost:8000 and sign in with `DEMO_PASSWORD` from `.env`:
+Open **http://localhost:8000** and sign in with one of the logins below and your `DEMO_PASSWORD`.
+Stop the app with Ctrl + C. To start again next time, open PowerShell in the project folder and run
+only this step.
+
+To put the demo data back as it was (for example after practising a demo), stop the app and run
+`.\.venv\Scripts\python.exe -m datagen.generate --reset`.
+
+### Troubleshooting
+
+| Message or symptom | Fix |
+| --- | --- |
+| `password authentication failed for user "postgres"` | `PG_SUPERUSER_PASSWORD` in `.env` is not the password set while installing PostgreSQL |
+| `connection refused` / port 5432 or 27017 | start the `postgresql-x64-16` or `MongoDB` service (`services.msc`) |
+| `TesseractNotFoundError` when scanning | set `TESSERACT_CMD` in `.env` to the full path of `tesseract.exe` |
+| The page shows "Not Found" at http://localhost:8000 | the web pages were not built: run `cd web; npm install; npm run build; cd ..` |
+| `address already in use` | another program uses port 8000: add `--port 8001` and open http://localhost:8001 |
+| Sign-in says the password is wrong | use the `DEMO_PASSWORD` from `.env` that was set before running `scripts.demo` |
+| "This question paper is for …" when scanning | the PDF belongs to another course; upload the file whose name starts with the class's course code |
+
+**macOS / Linux:** install the same software with Homebrew or your package manager
+(`brew install python@3.11 node@20 postgresql@16 mongodb-community tesseract`), use
+`python3 -m venv .venv`, `.venv/bin/python` instead of `.\.venv\Scripts\python.exe`,
+`.venv/bin/uvicorn` instead of `.\.venv\Scripts\uvicorn.exe`, `cp` instead of `copy`, and set
+`TESSERACT_CMD=tesseract` in `.env`.
+
+### Logins
+
+Sign in with `DEMO_PASSWORD` from `.env`:
 
 | Login | Faculty member | Classes this term (2026-27 odd) |
 | --- | --- | --- |
@@ -247,7 +328,7 @@ works** moves pending changes into the chain first, then verifies it.
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-110 tests pass in a few minutes. They rebuild `copo_test` (never `copo`) and re-seed the worked
+111 tests pass in a few minutes. They rebuild `copo_test` (never `copo`) and re-seed the worked
 example: CO levels 3 / 2 / 0 at 80.00 / 65.00 / 45.00 %, PO1 2.17, PO2 1.20. The real-scan OCR test
 needs Tesseract and the digit model and is skipped without them. Per-file results:
 [docs/test-report.md](docs/test-report.md).

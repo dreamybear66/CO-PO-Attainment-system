@@ -97,7 +97,7 @@ COURSES = {
         ("Explain transaction processing, concurrency control and recovery techniques",
          2, {"PO1": 2, "PO3": 1, "PO8": 1, "PSO2": 2}, 0.1),
     ]),
-    "IS356IA": ("Operating Systems", 4, 5, [10, 10, 10, 10], [
+    "IS356IA": ("Operating Systems", 4, 5, [10, 10, 10, 10, 10], [
         ("Explain operating system structures, system calls and process concepts",
          2, {"PO1": 3, "PO2": 1}, 0.3),
         ("Apply CPU scheduling algorithms and evaluate their performance",
@@ -109,7 +109,7 @@ COURSES = {
         ("Describe file systems, mass storage structure and protection mechanisms",
          2, {"PO1": 2, "PO5": 1, "PO6": 1, "PSO2": 2}, 0.2),
     ]),
-    "IS351TA": ("Theory of Computation", 3, 5, [10, 10, 10, 10], [
+    "IS351TA": ("Theory of Computation", 3, 5, [10, 10, 10, 10, 10], [
         ("Design deterministic and non-deterministic finite automata for regular languages",
          3, {"PO1": 3, "PO2": 2}, 0.2),
         ("Apply regular expressions and the pumping lemma to characterise regular languages",
@@ -133,7 +133,7 @@ COURSES = {
         ("Evaluate machine learning models with suitable metrics and validation methods",
          5, {"PO4": 3, "PO5": 2, "PO7": 1, "PSO3": 3}, 0.0),
     ]),
-    "IS354TA": ("Software Engineering", 3, 5, [10, 10, 10, 10], [
+    "IS354TA": ("Software Engineering", 3, 5, [10, 10, 10, 10, 10], [
         ("Compare software process models and apply agile practices to a project",
          2, {"PO1": 2, "PO9": 2, "PO11": 2, "PO12": 1}, 0.4),
         ("Elicit, analyse and specify software requirements with use cases and UML models",
@@ -156,7 +156,7 @@ COURSES = {
         ("Implement graph representations and traversal algorithms",
          3, {"PO2": 2, "PO3": 2, "PO5": 1, "PSO1": 2}, -0.2),
     ]),
-    "MA231TC": ("Discrete Mathematics and Graph Theory", 3, 3, [10, 10, 10, 10], [
+    "MA231TC": ("Discrete Mathematics and Graph Theory", 3, 3, [10, 10, 10, 10, 10], [
         ("Apply propositional and predicate logic to test the validity of arguments",
          3, {"PO1": 3, "PO2": 2}, 0.2),
         ("Apply set theory, relations and functions to model discrete structures",
@@ -168,7 +168,7 @@ COURSES = {
         ("Model problems with graphs, trees, paths and graph colouring",
          3, {"PO1": 2, "PO2": 2, "PO3": 1}, 0.1),
     ]),
-    "IS233TA": ("Computer Organisation and Architecture", 3, 3, [10, 10, 10, 10], [
+    "IS233TA": ("Computer Organisation and Architecture", 3, 3, [10, 10, 10, 10, 10], [
         ("Explain the basic structure of computers, instruction formats and addressing modes",
          2, {"PO1": 3, "PO2": 1}, 0.3),
         ("Analyse arithmetic circuits and the design of the processing unit",

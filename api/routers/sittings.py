@@ -114,7 +114,7 @@ def scan_sitting(offering_id: int, sitting: Sitting, file: UploadFile = File(...
         threshold = float(svc.review_confidence(conn, offering_id) or reader.DEFAULT_REVIEW_CONFIDENCE)
     try:                                       # OCR runs outside the transaction
         raw = reader.read_pdf(data, fallback=scan.fallback(papers))
-        return reply(scan.suggest(raw, sitting, course_cos, enrolled, threshold))
+        return reply(scan.suggest(raw, sitting, course_cos, enrolled, threshold, offering["code"]))
     except (reader.OcrError, scan.ScanError) as exc:
         raise HTTPException(400, str(exc)) from None
 

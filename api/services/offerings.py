@@ -82,7 +82,7 @@ def one(conn, offering_id: int, detail: bool = False) -> dict:
 def own(conn, offering_id: int) -> dict:
     """The class's basic row, or 404. Another teacher's class is invisible (row-level security)."""
     row = conn.execute("SELECT o.offering_id, o.course_id, o.faculty_id, o.el_max, o.el_locked_at, "
-                       "c.program_id FROM course_offering o JOIN course c USING (course_id) "
+                       "c.program_id, c.code FROM course_offering o JOIN course c USING (course_id) "
                        "WHERE o.offering_id = %s", (offering_id,)).fetchone()
     if not row:
         raise HTTPException(404, "That class was not found among your classes.")

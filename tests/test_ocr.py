@@ -48,6 +48,17 @@ def test_bloom_field_read_as_lt_is_level_one():
     assert paper.BLOOM_WORD.match("Lt") and paper.BLOOM_WORD.match("L4") and not paper.BLOOM_WORD.match("14")
 
 
+def test_question_paper_of_another_course_is_refused():
+    # A Software Engineering CIE uploaded to a DBMS class must not be saved as DBMS marks.
+    from api.services.scan import ScanError, check_course
+    heading = "RV College of Engineering, Bengaluru\nDepartment of ISE\nIS354TA Software Engineering\nCIE 1 Max. marks: 60"
+    with pytest.raises(ScanError, match="IS354TA.*IS352IA"):
+        check_course(heading, "IS352IA")
+    check_course(heading.replace("IS354TA", "IS352IA"), "IS352IA")      # its own course passes
+    check_course(heading.replace("IS354TA", "IS352lA"), "IS352IA")      # OCR reading I as l still matches
+    check_course("CIE 1 Max. marks: 60", "IS352IA")                     # no code printed: nothing to check
+
+
 def test_part_headings_tag_each_question_through_ocr_noise():
     text = """IS243 Database Management Systems
     CIE 1    Max. marks: 60

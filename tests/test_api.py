@@ -153,7 +153,10 @@ def test_lock_compute_results_students_unlock(client, h, new_class):
 
     st = client.get(f"/api/offerings/{oid}/students", headers=h).json()
     row = st["rows"][0]
-    assert row["cie"] == {"1": "84.00", "2": None, "3": None} and row["see"] == "78.00"
+    cie1 = row["cie"]["1"]                                  # marks out of quiz + test maximum, not a %
+    assert float(cie1["got"]) <= float(cie1["max"]) and cie1["pct"] == "84.00"
+    assert float(cie1["got"]) / float(cie1["max"]) == 0.84
+    assert row["cie"]["2"] is None and row["cie"]["3"] is None and row["see"] == "78.00"
     assert row["dropped_cies"] == [] and row["el"] is None
     detail = client.get(f"/api/offerings/{oid}/students/1RV26IS002", headers=h).json()
     assert [c["co_number"] for c in detail["cos"]] == [1, 2] and not detail["cos"][0]["met"]

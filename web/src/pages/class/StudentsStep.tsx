@@ -102,7 +102,9 @@ export function StudentsStep({ cls, notify }: StepProps) {
                           const dropped = r.dropped_cies.includes(n)
                           return (
                             <td key={n} className={`n num ${dropped ? 'dropped' : ''}`} title={dropped ? 'Not counted (lowest CIE)' : undefined}>
-                              {val === null || val === undefined ? <span className="dash">—</span> : dropped ? <s>{one(val)}</s> : one(val)}
+                              {!val ? <span className="dash">—</span> : (
+                                <>{dropped ? <s>{mark(val.got)}</s> : mark(val.got)}<span className="sub">of {mark(val.max)}</span></>
+                              )}
                             </td>
                           )
                         })}
