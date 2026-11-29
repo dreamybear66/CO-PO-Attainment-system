@@ -103,22 +103,12 @@
 .lp-hero h1 .line { display: block; overflow: clip; padding-bottom: 0.06em; }
 .lp-hero h1 .line > span { display: block; }
 .lp-hero__lead { margin-top: 32px; max-width: 40ch; font-size: var(--s-body); line-height: 1.5; }
-.lp-hero__cards { position: absolute; z-index: 2; right: var(--m); bottom: var(--m); display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.lp-card { display: block; width: clamp(150px, 15vw, 224px); color: var(--ink); text-decoration: none; background: var(--paper); }
-.lp-card__pic { aspect-ratio: 3 / 2; overflow: clip; background: var(--ink); }
-.lp-card__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-soft); }
-.lp-card__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; font-size: var(--s-small); font-weight: 500; line-height: 1.25; }
-.lp-card__bar .arr { transition: transform 320ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) {
-  .lp-card:hover .lp-card__pic img { transform: scale(1.06); }
-  .lp-card:hover .arr { transform: translateX(4px); }
-}
 
 /* duotone: every photograph printed in the page's two colours */
 .lp-duo { position: relative; background: var(--ink); isolation: isolate; }
 .lp-duo img { filter: grayscale(1) contrast(1.08) brightness(1.02); mix-blend-mode: screen; }
 .lp-duo::after { content: ""; position: absolute; inset: 0; background: #e9ece8; mix-blend-mode: multiply; pointer-events: none; }
-.lp-hero .lp-duo, .lp-card__pic.lp-duo { background: #14213d; }
+.lp-hero .lp-duo { background: #14213d; }
 
 /* ---------- how it works: the eight steps on the left, call and response on the axis ---------- */
 .lp-how__intro { grid-column: 6 / 13; }
@@ -358,9 +348,6 @@
   .lp-ex .ui th, .lp-ex .ui td { padding: 6px 3px; }
   .lp-ex .ui-head, .lp-ex .ui-body, .lp-ex .ui-foot { padding-inline: 12px; }
   .lp-hero__lead { margin-top: 20px; font-size: 1.0625rem; }
-  .lp-hero__cards { left: var(--m); right: var(--m); bottom: var(--m); }
-  .lp-hero__cards li { flex: 1; min-width: 0; }
-  .lp-card { width: 100%; }
   .lp-steps { position: static; margin-top: 40px; }
   .lp-calls { margin-top: 56px; gap: 72px; }
   .lp-resp { margin-left: 0; }
