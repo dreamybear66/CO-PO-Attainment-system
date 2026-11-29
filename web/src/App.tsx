@@ -1,47 +1,34 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import { Shell } from './components/Shell'
 import { SkeletonRows } from './components/States'
-import { Actions } from './pages/Actions'
-import { Landing } from './pages/Landing'
+import { ClassPage } from './pages/class/ClassPage'
 import { Login } from './pages/Login'
-import { Offering } from './pages/Offering'
-import { Offerings } from './pages/Offerings'
-import { Settings } from './pages/Settings'
-import { MyScores, Surveys } from './pages/Student'
-import { Trends } from './pages/Trends'
+import { MyClasses } from './pages/MyClasses'
+
+// The evaluator page (ER diagram, live activity) loads only when opened.
+const HowItWorks = lazy(() => import('./pages/how/HowItWorks').then((m) => ({ default: m.HowItWorks })))
 
 export default function App() {
   const { user, ready } = useAuth()
   if (!ready) return <div style={{ padding: 24 }}><SkeletonRows rows={3} /></div>
   if (!user) {
-    // Signed out: the landing page at /, the sign-in screen everywhere else (so deep links still ask to sign in).
+    // Signed out: every address shows the sign-in screen, so a deep link still asks to sign in
+    // and opens the page once signed in.
     return (
       <Routes>
-        <Route path="/" element={<Landing />} />
         <Route path="*" element={<Login />} />
       </Routes>
-    )
-  }
-  if (user.role === 'student') {
-    return (
-      <Shell>
-        <Routes>
-          <Route path="/me" element={<MyScores />} />
-          <Route path="/me/surveys" element={<Surveys />} />
-          <Route path="*" element={<Navigate to="/me" replace />} />
-        </Routes>
-      </Shell>
     )
   }
   return (
     <Shell>
       <Routes>
-        <Route path="/" element={<Offerings />} />
-        <Route path="/offerings/:id" element={<Offering />} />
-        <Route path="/trends" element={<Trends />} />
-        <Route path="/actions" element={<Actions />} />
-        {(user.role === 'admin' || user.role === 'coordinator') && <Route path="/settings" element={<Settings />} />}
+        <Route path="/" element={<MyClasses />} />
+        <Route path="/classes/:id" element={<ClassPage />} />
+        <Route path="/classes/:id/:step" element={<ClassPage />} />
+        <Route path="/how-it-works" element={<Suspense fallback={<SkeletonRows rows={6} />}><HowItWorks /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>
