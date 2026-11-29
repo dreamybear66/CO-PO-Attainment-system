@@ -19,6 +19,9 @@ pass ([docs/test-report.md](docs/test-report.md)).
 
 ## Features
 
+- **Landing page.** Signed-out visitors at `/` see a public page in plain teacher language: the eight
+  steps, the three new ideas, a final-marks calculator (best 2 of 3 CIEs → 30, EL → 20, SEE → 50) and
+  the team; **Sign in** goes to `/login`. It loads as its own chunk, so the signed-in app is unchanged.
 - **Faculty sign-in.** One login per faculty member. Each teacher sees only their own classes
   (PostgreSQL row-level security). There are no student, HOD, coordinator or admin logins.
 - **My classes.** One card per class with an 8-step progress strip and the next step to do. A

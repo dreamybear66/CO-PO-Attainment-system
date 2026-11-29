@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { Spinner } from '../components/motion'
 import { Mark } from '../components/Shell'
@@ -20,6 +21,7 @@ export function Login() {
   return (
     <main className="login">
       <div>
+        <Link className="login-back link" to="/">← About the app</Link>
         <form className="login-card" onSubmit={submit} aria-describedby={error ? 'login-error' : undefined}>
           <div className="brand">
             <Mark />
