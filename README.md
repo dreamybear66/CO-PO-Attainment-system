@@ -17,6 +17,20 @@ pass ([docs/test-report.md](docs/test-report.md)).
 - Build history and decisions: [implementation.md](implementation.md)
 - API contract: [docs/api.md](docs/api.md) · Schema: [docs/er-diagram.md](docs/er-diagram.md)
 
+**Contents:** [Screenshots](#screenshots) · [Features](#features) ·
+[How attainment is calculated](#how-attainment-is-calculated) · [Architecture](#architecture) ·
+[Run it on your own computer](#run-it-on-your-own-computer) · [Logins](#logins) ·
+[Demo walkthrough](#demo-walkthrough-presenter-kavitha) · [Tests](#tests)
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Landing page for signed-out visitors](docs/screenshots/landing.jpeg) | ![My classes: one card per class with its 8-step progress](docs/screenshots/my-classes.jpeg) |
+| **Landing page** (signed out) | **My classes**: each class's progress through the 8 steps |
+| ![Results: CO and PO attainment with the likely reason for a CO below target](docs/screenshots/results.jpeg) | ![How the system works: live ER diagram, activity feed and audit-log check](docs/screenshots/how-it-works.jpeg) |
+| **Results**: CO levels, likely reason for a missed CO, PO attainment | **How the system works**: live ER diagram, activity feed, audit check |
+
 ## Features
 
 - **Landing page.** Signed-out visitors at `/` see a public page in plain teacher language: the eight
@@ -250,6 +264,10 @@ proxied to :8000).
    (`samples/IS354TA-A-CIE1.pdf` … `CIE3.pdf`, `SEE.pdf`).
 5. **Unlock** any locked sitting with a reason: the results are cleared until computed again.
 6. **How the system works**: replay the last actions on the ER diagram and check the audit log.
+
+Each sample PDF belongs to one class: upload it only to the class whose course code starts its file
+name (`IS352IA-…` to DBMS, `IS354TA-…` to Software Engineering). A paper of another course is
+refused with a message saying so.
 
 ## Step by step
 
