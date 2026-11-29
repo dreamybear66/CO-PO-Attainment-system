@@ -1,9 +1,9 @@
-"""Early warning (phase 9, FR-6.5): who is likely to miss each CO, while the term is still running.
+"""Early warning: who is likely to miss each CO, while the term is still running.
 
-Once some CIE assessments of an offering are locked (its "stage", e.g. CIE Test 1 and Quiz 1), a
-logistic regression is trained on earlier, finished offerings of the same course, looking only at
-the same assessments there (same type, same order), and labelled with whether each student then
-missed the CO's target at the end of that term. Features, for one student and one CO:
+Once some CIE parts of a class are locked (its "stage", e.g. Quiz 1 and Test 1), a logistic
+regression is trained on earlier classes of the same course that have official results, looking
+only at the same parts there (same type, same CIE number), and labelled with whether each student
+then missed the CO's target in those official results. Features, for one student and one CO:
 
   co_so_far      marks so far on questions that test this CO (%); when no stage question tests the
                  CO, the marks on the whole stage stand in (co_tested = 0)
@@ -15,7 +15,7 @@ The whole-stage score is not a separate feature: it overlaps the CO score so muc
 came out with the wrong sign, which would make the reasons shown to teachers contradictory.
 
 A student is flagged when the predicted chance of missing the CO reaches the rule version's
-ew_flag_prob (default 0.5). The reasons shown are the features that pushed the chance up most.
+ew_flag_prob (default 0.35, chosen 29 Nov 2026 to meet the 60% recall and precision goal). The reasons shown are the features that pushed the chance up most.
 Advisory only: nothing is written to the official result tables.
 
 Training reads other teachers' finished offerings, so it runs on an owner connection; only the
@@ -28,7 +28,7 @@ from collections import defaultdict
 import numpy as np
 from psycopg.rows import dict_row
 
-STAGE_TYPES = ("CIE_THEORY", "CIE_QUIZ", "EL")
+STAGE_TYPES = ("QUIZ", "TEST")          # the CIE parts; the SEE ends the term
 FEATURES = ["co_so_far", "co_tested", "prereq", "prereq_known"]
 SHOWN = {"co_so_far": "CO{co} marks so far", "prereq": "Prerequisite CO scores"}
 MIN_EFFECT = 0.05                       # smaller pushes are not worth showing as a reason
@@ -43,26 +43,31 @@ def _cur(pg):
     return pg.cursor(row_factory=dict_row)
 
 
+PAPERS_SQL = ("SELECT assessment_id, type::text AS type, cie_no, name, locked FROM assessment "
+              "WHERE offering_id = %s")
+
+
 def _stage_keys(assessments: list[dict]) -> dict[tuple[str, int], dict]:
-    """(type, rank within type) -> assessment, rank by creation order."""
-    out, seen = {}, defaultdict(int)
-    for a in sorted(assessments, key=lambda a: a["assessment_id"]):
-        seen[a["type"]] += 1
-        out[(a["type"], seen[a["type"]])] = a
-    return out
+    """(type, CIE number) -> the CIE part."""
+    return {(a["type"], a["cie_no"]): a for a in assessments if a["type"] in STAGE_TYPES}
 
 
 def stage(pg, offering_id: int) -> list[dict]:
-    rows = _cur(pg).execute("SELECT assessment_id, type::text AS type, name, locked FROM assessment "
-                            "WHERE offering_id = %s", (offering_id,)).fetchall()
-    keys = _stage_keys(rows)
+    rows = _cur(pg).execute(PAPERS_SQL, (offering_id,)).fetchall()
     if rows and all(r["locked"] for r in rows) and any(r["type"] == "SEE" for r in rows):
-        raise EarlyWarningError("Every assessment is locked: the term's results are in, so there is nothing left to warn about")
-    picked = [{"type": t, "rank": r, "name": a["name"], "assessment_id": a["assessment_id"]}
-              for (t, r), a in sorted(keys.items()) if a["locked"] and t in STAGE_TYPES]
+        raise EarlyWarningError("Every paper is locked, so the term's results are in and there is nothing "
+                                "left to warn about.")
+    picked = [{"type": t, "cie_no": n, "name": a["name"], "assessment_id": a["assessment_id"]}
+              for (t, n), a in sorted(_stage_keys(rows).items()) if a["locked"]]
     if not picked:
-        raise EarlyWarningError("Lock a CIE test, quiz or EL assessment first; the warning starts from locked marks")
+        raise EarlyWarningError("Lock a CIE first; the early warning starts from locked marks.")
     return picked
+
+
+def stage_label(st: list[dict]) -> str:
+    """'after CIE 1, 2' from the stage's parts."""
+    cies = sorted({s["cie_no"] for s in st})
+    return "after CIE " + ", ".join(str(c) for c in cies) if cies else ""
 
 
 def _marks(pg, assessment_ids: list[int]) -> dict:
@@ -142,8 +147,8 @@ def _matrix(rows: list[dict], fill: dict | None = None) -> tuple[np.ndarray, dic
 
 
 def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = None) -> dict:
-    """Train on earlier finished offerings of the course and predict for this one. `keys` replays a
-    stage, e.g. [("CIE_THEORY", 1)], whatever is locked (scripts/evaluate_early_warning.py)."""
+    """Train on earlier classes of the course with official results and predict for this one.
+    `keys` replays a stage, e.g. [("TEST", 1)], whatever is locked (scripts/evaluate_early_warning.py)."""
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
 
@@ -154,34 +159,31 @@ def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = Non
         FROM course_offering o JOIN v_offering_config oc USING (offering_id)
         JOIN attainment_config ac USING (config_id) WHERE o.offering_id = %s""", (offering_id,)).fetchone()
     if not off:
-        raise EarlyWarningError("Offering not found or no rule version for its term")
+        raise EarlyWarningError("No calculation rules apply to this class's term.")
     if keys is None:
         st = stage(owner_pg, offering_id)
     else:
-        mine = _stage_keys(cur.execute("SELECT assessment_id, type::text AS type, name FROM assessment "
-                                       "WHERE offering_id = %s", (offering_id,)).fetchall())
-        st = [{"type": t, "rank": r, "name": mine[(t, r)]["name"], "assessment_id": mine[(t, r)]["assessment_id"]}
-              for t, r in keys if (t, r) in mine]
+        mine = _stage_keys(cur.execute(PAPERS_SQL, (offering_id,)).fetchall())
+        st = [{"type": t, "cie_no": n, "name": mine[(t, n)]["name"], "assessment_id": mine[(t, n)]["assessment_id"]}
+              for t, n in keys if (t, n) in mine]
         if len(st) != len(keys):
-            raise EarlyWarningError("The offering does not have every assessment of that stage")
-    keys = [(s["type"], s["rank"]) for s in st]
+            raise EarlyWarningError("The class does not have every part of that stage.")
+    keys = [(s["type"], s["cie_no"]) for s in st]
 
-    # Earlier finished offerings of the same course that have the same assessments.
+    # Earlier classes of the same course with official results and the same CIE parts.
     earlier = cur.execute("""
         SELECT o.offering_id FROM course_offering o
         WHERE o.course_id = %s AND fn_term_start(o.academic_year, o.term) < %s
-          AND EXISTS (SELECT 1 FROM assessment a WHERE a.offering_id = o.offering_id)
-          AND NOT EXISTS (SELECT 1 FROM assessment a WHERE a.offering_id = o.offering_id AND NOT a.locked)""",
+          AND EXISTS (SELECT 1 FROM co_attainment ca WHERE ca.offering_id = o.offering_id)""",
                           (off["course_id"], off["start"])).fetchall()
     train_assessments, train_offerings = [], []
     for e in earlier:
-        ks = _stage_keys(cur.execute("SELECT assessment_id, type::text AS type FROM assessment WHERE offering_id = %s",
-                                     (e["offering_id"],)).fetchall())
+        ks = _stage_keys(cur.execute(PAPERS_SQL, (e["offering_id"],)).fetchall())
         if all(k in ks for k in keys):
             train_offerings.append(e["offering_id"])
             train_assessments += [ks[k]["assessment_id"] for k in keys]
     if not train_offerings:
-        raise EarlyWarningError("No earlier finished offering of this course has the same assessments to learn from")
+        raise EarlyWarningError("No earlier class of this course with results has the same CIE parts to learn from.")
 
     cos = [r["co_id"] for r in cur.execute("SELECT co_id FROM course_outcome WHERE course_id = %s ORDER BY co_number",
                                            (off["course_id"],))]
@@ -191,10 +193,14 @@ def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = Non
                            "FROM enrollment e JOIN course_offering o USING (offering_id) "
                            "WHERE e.offering_id = ANY(%s)", (train_offerings + [offering_id],)).fetchall()
     prereq = _prereq_scores(owner_pg, off["course_id"], sorted({r["usn"] for r in enrolled}))
+    # Labels: each student's CO score under the rule version of that class's official results.
     labels = {(r["offering_id"], r["usn"], r["co_id"]): r["missed"] for r in cur.execute("""
         SELECT s.offering_id, s.usn, s.co_id, (s.pct < ac.target_pct) AS missed
-        FROM student_co_score s JOIN v_offering_config oc USING (offering_id) JOIN attainment_config ac USING (config_id)
-        WHERE s.offering_id = ANY(%s)""", (train_offerings,))}
+        FROM student_co_score_by_config s
+        JOIN (SELECT DISTINCT offering_id, config_id FROM co_attainment WHERE offering_id = ANY(%s)) r
+          ON r.offering_id = s.offering_id AND r.config_id = s.config_id
+        JOIN attainment_config ac ON ac.config_id = s.config_id
+        WHERE s.offering_id = ANY(%s)""", (train_offerings, train_offerings))}
 
     marks = _marks(owner_pg, train_assessments + [s["assessment_id"] for s in st])
     by_offering = defaultdict(list)
@@ -211,8 +217,8 @@ def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = Non
                 y.append(1 if label else 0)
     y = np.array(y)
     if len(y) < MIN_TRAINING_ROWS or y.min() == y.max():
-        raise EarlyWarningError("Earlier offerings do not give enough examples (both students who met and who "
-                                "missed a CO) to learn from")
+        raise EarlyWarningError("Earlier classes do not give enough examples (students who met and who missed "
+                                "a CO) to learn from.")
 
     x, fill = _matrix(train_rows)
     mean, sd = x.mean(axis=0), x.std(axis=0)
@@ -243,7 +249,7 @@ def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = Non
                     "flagged": bool(p >= off["flag_prob"]), "reasons": reasons[:3]})
     return {
         "config_id": off["config_id"], "flag_prob": off["flag_prob"],
-        "stage": [{k: s[k] for k in ("type", "rank", "name")} for s in st],
+        "stage": [{k: s[k] for k in ("type", "cie_no", "name")} for s in st],
         "model": {"kind": "logistic regression", "features": names,
                   "coefficients": {f: round(float(c), 4) for f, c in coef.items()},
                   "training_offerings": len(train_offerings), "training_rows": int(len(y)),
@@ -253,7 +259,7 @@ def predict(owner_pg, offering_id: int, keys: list[tuple[str, int]] | None = Non
 
 
 def save(pg, offering_id: int, result: dict) -> None:
-    """Replace the offering's run with `result`. `pg` runs as the teacher, so RLS checks ownership.
+    """Replace the class's run with `result`. `pg` runs as the teacher, so RLS checks ownership.
     Runs of one offering are saved one at a time (advisory lock), so a lock-triggered run and a
     Run button pressed at the same moment queue instead of colliding on the primary key."""
     pg.execute("SELECT pg_advisory_xact_lock(hashtext('early_warning'), %s)", (offering_id,))

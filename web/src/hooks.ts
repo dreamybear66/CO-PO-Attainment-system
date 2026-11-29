@@ -28,5 +28,13 @@ export function useApi<T>(path: string | null): Load<T> {
   return { data: state.path === path ? state.data : null, error, loading, reload, setData }
 }
 
-/** Fired after an unlock request is decided, so every count of pending requests reloads. */
-export const UNLOCKS_CHANGED = 'copo:unlocks-changed'
+/** A short message at the bottom of the screen that clears itself. */
+export function useToast(ms = 4000): [string | null, (m: string | null) => void] {
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => {
+    if (!msg) return
+    const t = setTimeout(() => setMsg(null), ms)
+    return () => clearTimeout(t)
+  }, [msg, ms])
+  return [msg, setMsg]
+}

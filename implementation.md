@@ -3,86 +3,99 @@
 How the CO-PO Attainment Management System gets built. Requirement IDs (FR-x, NFR-x) and suggested
 changes (S1–S13) refer to the [PRD](https://claude.ai/artifact/G8HdvxVTjQ47XZ6AeEhard).
 
-## Progress (23 Nov 2026)
+## Progress (29 Nov 2026)
 
-Phases 1–6 are built and merged; phases 7–10 are built (PRs open); 205 tests pass. On 23 Nov 2026 the project was rescoped from
-accreditation support to automating teachers' CO-PO work, which added phases 7–10 (not started).
+On 29 Nov 2026 the system was redesigned for faculty members only, from the guide-signed synopsis,
+SRS and ER diagram (decisions R-F1 to R-F12 below): the schema was rebuilt as 7 migrations
+(31 tables), the API and web app were rewritten around an 8-step class page, and 110 tests pass.
+Several features of the earlier phases were removed then (surveys and Google Forms, indirect
+attainment, improvement actions, trends and heatmaps, programme analytics, the landing page, the
+HOD, coordinator and student logins, unlock approvals); the phase sections below keep their history
+and say what was removed. Before that: on 28 Nov the flow was simplified (F1-F11); on 23 Nov the
+project was rescoped from accreditation support to automating teachers' CO-PO work (R1-R8), which
+added phases 7-10.
 
 | Phase | Status | Branch · PR | Output |
 | --- | --- | --- | --- |
 | Planning | Merged | `docs/project-planning` · #1 | PRD, this plan, CLAUDE.md |
-| 1 — Schema and constraints | Merged | `feat/schema` · #2 | 29 tables, ER diagram, CHECK/EXCLUDE constraints |
-| 2 — Synthetic data | Merged | `feat/datagen` · #3 | 556,800 marks, 1,440 students, 280 offerings, worked-example fixture |
+| 1 — Schema and constraints | Merged; schema rebuilt 29 Nov | `feat/schema` · #2 | 29 tables, ER diagram, CHECK/EXCLUDE constraints |
+| 2 — Synthetic data | Merged; regenerated 29 Nov | `feat/datagen` · #3 | 556,800 marks, 1,440 students, 280 offerings, worked-example fixture |
 | 3 — Attainment engine | Merged | `feat/attainment-engine` · #4 | Triggers, `sp_compute_attainment`, matches the worked example exactly |
-| 4 — MongoDB, ETL, audit | Merged | `feat/mongo-audit` · #5 | 11,965 surveys, ETL, 573,223 audit records chained and verified |
+| 4 — MongoDB, ETL, audit | Merged; surveys and ETL removed 29 Nov | `feat/mongo-audit` · #5 | 11,965 surveys, ETL, 573,223 audit records chained and verified |
 | 5 — Innovation features | Merged | `feat/innovation` · #6 | Root cause (planted cause ranks 1st, decoy excluded), what-if, versioned rules |
-| 6 — API, UI, security | Merged | `feat/web-app` · #7 | RLS on 17 tables, FastAPI, React app, demo script, test report |
-| NLP plan | Merged | `docs/nlp-plan` · #8 | [nlp.md](nlp.md), a proposal only |
-| Rescope | PR open | `docs/rescope` | PRD, CLAUDE.md, README and this plan updated for teacher automation |
-| UI motion | PR open | `feat/ui-motion` | Motion/GSAP animation layer, animated sign-in; `main` merged in |
-| Landing page | PR open | `feat/landing-page` | Product page at `/` for signed-out visitors, rendered ER diagram images |
-| 7 — Answer-sheet OCR | PR open | `feat/answer-sheet-ocr` | See [Phase 7](#phase-7--answer-sheet-ocr-novelty) |
-| 8 — Google Forms surveys | PR open | `feat/google-forms-surveys` | See [Phase 8](#phase-8--google-forms-surveys-and-whatsapp-sharing) |
-| 9 — Weak students, early warning | PR open | `feat/early-warning` | See [Phase 9](#phase-9--weak-student-lists-and-early-warning-novelty) |
-| 10 — Course-file PDF | PR open | `feat/course-file` | See [Phase 10](#phase-10--course-file-pdf) |
-| Combined paper, no CSV | Merged (#17) | `feat/ocr-combined-paper` | One scanned PDF per sitting (Part A quiz + Part B test), 20-row cover page, typed EL marks, CSV upload removed; decisions M1-M6 |
-| Scan review fixes | PR open | `fix/scan-review-save` | Save bar kept in view on the scan review; Bloom field re-read so no question line is dropped |
+| 6 — API, UI, security | Merged; rewritten 29 Nov | `feat/web-app` · #7 | RLS on 17 tables, FastAPI, React app, demo script, test report |
+| NLP plan | Merged; not applicable since 29 Nov | `docs/nlp-plan` · #8 | [nlp.md](nlp.md), a proposal only (built on survey comments, now removed) |
+| Rescope | Merged | `docs/rescope` · #9 | PRD, CLAUDE.md, README and this plan updated for teacher automation |
+| UI motion | Merged | `feat/ui-motion` · #10 | Motion/GSAP animation layer, animated sign-in |
+| Landing page | Merged; removed 29 Nov | `feat/landing-page` · #11, `feat/landing-polish` · #16 | Product page at `/` for signed-out visitors |
+| 7 — Answer-sheet OCR | Merged | `feat/answer-sheet-ocr` · #12 | See [Phase 7](#phase-7--answer-sheet-ocr-novelty) |
+| 8 — Google Forms surveys | Merged; removed 29 Nov | `feat/google-forms-surveys` · #13 | See [Phase 8](#phase-8--google-forms-surveys-and-whatsapp-sharing) |
+| 9 — Weak students, early warning | Merged | `feat/early-warning` · #14 | See [Phase 9](#phase-9--weak-student-lists-and-early-warning-novelty) |
+| 10 — Course-file PDF | Merged | `feat/course-file` · #15 | See [Phase 10](#phase-10--course-file-pdf) |
+| Combined paper, no CSV | Merged | `feat/ocr-combined-paper` · #17 | One scanned PDF per sitting (Part A quiz + Part B test), 20-row cover page, typed EL marks, CSV upload removed; decisions M1-M6 |
+| Scan review fixes | Merged | `fix/scan-review-save` · #18 | Save bar kept in view on the scan review; Bloom field re-read so no question line is dropped |
+| Simple flow | PR open | `feat/simple-flow` · #19 | CIE 3, best 2 of 3 CIEs per student (CO scores and final total), single-mark EL outside CO attainment, weights 30/20/50, final marks, root cause per student, semester picker; what-if, trends, actions and rule versions hidden; Root cause tab removed, simpler Attainment and Students tabs without calculation notes, class-like demo data and samples. Decisions F1-F11 |
+| Faculty redesign (29 Nov 2026) | Merged into `main` (pushed directly, 29 Nov 2026) | `feat/faculty-redesign` (on top of `feat/simple-flow`) | Faculty-only logins; 7 migrations, 31 tables (EVALUATION register, `unlock_log`); 8-step class page; How the system works page (live ER diagram, activity feed with replay, audit check); new demo data; 110 tests. Decisions R-F1 to R-F12 |
 
 ## Pending
 
 **Needs action**
-- [x] `feat/ui-motion`: `main` merged in (conflicts in `Shell.tsx` and `RootCauseTab.tsx`), web
-  build and API tests pass, PR opened.
-- [x] `feat/landing-page`: committed, `feat/ui-motion` merged in, copy updated for the rescope,
-  PR opened after the UI-motion PR.
-- [x] Regenerate [docs/test-report.md](docs/test-report.md): done 23 Nov 2026, 166 passed (was
-  the first run, 84 tests).
+- [x] Merge `feat/simple-flow` (#19) and `feat/faculty-redesign` into `main`: done 29 Nov 2026 by a direct merge and push to `main`, as the user asked (PR #19 is closed by it).
+- [ ] Re-measure [docs/explain/report.md](docs/explain/report.md) on the new schema: it was measured
+  on the old dataset (offering 200, which the new demo data does not have; run
+  `python -m scripts.explain_report --offering N`).
 
-**Needs a decision** (open questions in the PRD)
-- [ ] Final report: format and template from the course.
-- [ ] OCR accuracy target: what share of marks must be read correctly before the teacher's review?
-- [ ] A sample (blank or synthetic) question paper and answer-sheet cover page, so the OCR matches
-  the college layout.
-- [x] Who owns the Google Cloud project: Krrish's personal Google account (decided 23 Nov 2026).
-- [ ] Create the Google Cloud project and put its OAuth client in `.env` (README: Google Forms setup).
-- [ ] Early-warning target: what recall and precision? The cut-off is 0.5 (decided); at 0.5 after
-  CIE Test 1, recall is 35 % and precision 78 %, at 0.3 69 % and 61 %
+**Decided** (former open questions, 29 Nov 2026)
+- [x] Early-warning goal: at least 60 % recall and 60 % precision. Cut-off `ew_flag_prob` = 0.35:
+  after CIE 1, recall 66.3 % and precision 66.4 %; after CIE 2, 75.8 % and 71.1 %
   ([docs/early-warning-evaluation.md](docs/early-warning-evaluation.md)).
-- [ ] Course-file PDF: which sections, and does the college have a template?
+- [x] Question paper and cover-page layout: no real answer-sheet layout exists, so the synthetic
+  RVCE-style paper (Part A - Quiz, Part B - Test) and the 20-row cover page are used.
+- [x] Course-file PDF: the college has no template; a presentable layout was designed
+  (`api/services/course_file.py`).
+- [x] OCR accuracy target: the current accuracy is accepted
+  ([docs/ocr-evaluation.md](docs/ocr-evaluation.md)).
+- [x] Who owns the Google Cloud project (decided 23 Nov 2026). Superseded: Google Forms surveys were
+  removed on 29 Nov 2026, so no Google Cloud project is needed.
+- [x] ~~Create the Google Cloud project and its OAuth client~~: superseded, surveys removed (R-F4).
+
+**Still open**
+- [ ] Final report: format and template from the course.
 
 **Later (deferred on purpose)**
-- [ ] NLP on survey comments ([nlp.md](nlp.md)).
+- [x] ~~NLP on survey comments ([nlp.md](nlp.md))~~: superseded, there are no surveys (R-F4).
 - [ ] Per-course component weights: add a nullable `course_id` to `config_component_weight`. This is
-  a data and lookup change only; v1 uses one scheme for every course.
+  a data and lookup change only; every course uses one scheme.
 - [ ] Real course catalogue (course titles, CO statements, CO-PO mappings). The demo values are
   invented; real student marks must never be committed.
-- [ ] SAP / ERP export of results: out of scope for v1.
-- [ ] Housekeeping: the Starlette test client shows an `anyio` deprecation warning (harmless).
+- [ ] SAP / ERP export of results: out of scope.
 
-## Stack (as built)
+## Stack (as built, 29 Nov 2026)
 
 | Layer | Choice |
 | --- | --- |
-| Relational DB | PostgreSQL 16 (PL/pgSQL, RLS, materialized views, recursive CTEs) |
-| NoSQL DB | MongoDB 8 (survey responses, hash-chained audit log) |
+| Relational DB | PostgreSQL 16 (PL/pgSQL triggers and procedures, RLS, views, recursive CTEs, `corr()`) |
+| NoSQL DB | MongoDB 8 (hash-chained audit log) |
 | Backend | Python 3.11, FastAPI, psycopg 3 + pool, pymongo, bcrypt, PyJWT |
-| Frontend | React 18 + TypeScript (Vite), taste-skill `charts.js` |
-| Jobs | APScheduler (nightly ETL, audit writer, verifier, daily anchor) |
-| Test data | Python generator (Faker + NumPy), fixed seed |
+| OCR and prediction | Tesseract 5, OpenCV, PyMuPDF, scikit-learn (digit model, early warning) |
+| Frontend | React 18 + TypeScript (Vite), Motion, GSAP |
+| Jobs | APScheduler (audit writer, verifier, daily anchor) |
+| Test data | Python generator (NumPy), fixed seed |
 | Tests | pytest (API + SQL) against `copo_test`, SQL fixture for the worked example |
 
-## Repository layout (as built)
+## Repository layout (as built, 29 Nov 2026)
 
 ```
 db/
-  migrations/        001_schema … 012_early_warning (tables, triggers, views, procedures, indexes, RLS)
-  seed/              worked-example fixture (Section 5 of PRD)
-api/                 FastAPI app (routers, services, mongo, jobs)
+  migrations/        001_structure … 007_security (tables, integrity triggers, scores, engine,
+                     root cause, audit and activity feed, RLS and indexes)
+  seed/              worked-example fixture
+api/                 FastAPI app (routers, services, ocr, jobs)
 web/                 React + TypeScript app
-datagen/             synthetic data generator and root-cause scenario
-scripts/             setup_db, migrate, demo, explain_report, evaluate_root_cause
-tests/               pytest suites, grouped by PRD test
-docs/                ER diagram, EXPLAIN ANALYZE report, root-cause evaluation, test report
+datagen/             demo data generator, OCR sample scans, root-cause scenario
+scripts/             setup_db, migrate, demo, train_digits, evaluate_*, explain_report
+tests/               pytest suites
+docs/                API contract, ER diagram, test report, evaluations, EXPLAIN ANALYZE report
 ```
 
 ## Decisions (2 Nov 2026)
@@ -99,13 +112,16 @@ Settled in PRD Section 10; the phases below already apply them.
 | S11 | Student role included, limited to own rows by RLS |
 | RC | Root-cause depth penalty: path strength × 0.8 for each level beyond the first (`rc_depth_decay`); see [docs/root-cause-evaluation.md](docs/root-cause-evaluation.md) |
 
+Later superseded: S1 (no indirect attainment since R-F4), S5's weights (F3, R-F8), S10 (programme
+analytics removed, R-F5) and S11 (no student logins, R-F1).
+
 ## Decisions (23 Nov 2026) — rescope
 
 Recorded in PRD Section 10 as R1–R8; phases 7–10 below apply them.
 
 | # | Decision |
 | --- | --- |
-| R1 | Purpose: automate teachers' CO-PO work. Accreditation reports (NBA SAR / NAAC SSR) are not a goal |
+| R1 | Purpose: automate teachers' CO-PO work. It is not an accreditation tool; accreditation reports are not a goal |
 | R2 | Novelties: answer-sheet OCR, early-warning prediction, root-cause analysis. What-if, versioned rules and the audit log stay as supporting features |
 | R3 | The coordinator role is called Programme coordinator; same rights (`copo_coordinator`) |
 | R4 | Surveys are real Google Forms created through the Forms API, shared with a WhatsApp share button (no paid sending) |
@@ -113,6 +129,8 @@ Recorded in PRD Section 10 as R1–R8; phases 7–10 below apply them.
 | R6 | OCR: one PDF per assessment (page 1 question paper, then each student's cover-page marks table); free local OCR; the teacher confirms every value. Superseded by M2: one PDF per sitting |
 | R7 | Early warning: logistic regression trained on earlier offerings, re-run after each locked CIE |
 | R8 | Course file is generated as a PDF |
+
+Later superseded: R3 (no coordinator login, R-F1), R4 and R5 (no surveys, R-F4).
 
 ## Decisions (23 Nov 2026) — marks entry and the combined question paper
 
@@ -125,9 +143,52 @@ Recorded in PRD Section 10 as R1–R8; phases 7–10 below apply them.
 | M5 | EL marks are typed into a per-student table (`PUT /api/assessments/{id}/marks`, all or nothing, row errors returned); an EL assessment is added on the Marks tab with its questions |
 | M6 | Confirming scanned marks only saves them; locking and computing stay separate, manual steps |
 
+## Decisions (28 Nov 2026) — the simple flow
+
+Made by the user to keep the app simple for the demo; `feat/simple-flow` builds them.
+
+| # | Decision |
+| --- | --- |
+| F1 | Experiential learning (EL) is one final mark per student: the teacher types its maximum, then each student's mark (AB = 0). It is not part of CO or PO attainment, only of the final total. Stored as an EL assessment with one question Q1 = its maximum and no CO tag (CP017 refuses one) |
+| F2 | CIE 3 is scanned like CIE 1 and 2: Part A fills `Quiz 3`, Part B `CIE Test 3`. Each quiz and test carries `assessment.cie_no` (migration 013) |
+| F3 | CO score weights: CIE test 30, quiz 20, SEE 50, no EL (data in `config_component_weight`) |
+| F4 | Best 2 of 3 CIEs per student, by (quiz n + test n) percentage, ties to the earlier CIE. The dropped CIE's marks leave that student's CO scores (in `student_component_co_pct`, so attainment, root cause, weak-student lists, early-warning labels and the course file all follow) and the final total. Final total out of 100 = best-two CIE average × 30 + EL × 20 + SEE × 50; the count and the split are rules in `attainment_config` |
+| F5 | Hidden from the screens, not deleted: the What-if tab, the Trends page, the Improvement actions page and the rule-versions section of Settings |
+| F6 | The Offerings list has a semester picker (1-8, over the course catalogue), defaulting to a semester with current-year offerings for the login |
+| F7 | The Students tab adds each student's final marks and a root cause per weak student: missed COs, the questions that cost the most marks, and weak prerequisite COs (`fn_student_root_cause`) |
+| F8 | (follow-up) The Root cause tab is removed; root cause per student stays on the Students tab. The Attainment tab keeps COs met, CO attainment, a plain PO attainment list and improvement actions; the Rules used card, the CO-PO matrix and the direct/survey table are gone |
+| F9 | (follow-up) The Students tab has three views: Final marks, Weak students (filter by CO) and Early warning |
+| F10 | (follow-up) No text on any tab explains how a figure is calculated or how a step works; status and error messages stay |
+| F11 | (follow-up) Demo data looks like a real class: a section at about levels 3, 3, 3, 2, 2 with about 20 weak students (strong students strong in most COs, units 4-5 harder); the scan samples use Computer Networks questions and differ per CIE |
+
+F5's hidden screens (trends, actions) were removed outright on 29 Nov (R-F5); the what-if came back
+as a panel on Results.
+
+## Decisions (29 Nov 2026) — faculty redesign
+
+Decided with the user from the guide-signed synopsis, SRS and ER diagram; `feat/faculty-redesign`
+builds them. Where they differ from earlier decisions, these win.
+
+| # | Decision |
+| --- | --- |
+| R-F1 | Faculty-only: one login per faculty member (demo: `kavitha`, `rahul`, `sneha`, `arjun`, password `DEMO_PASSWORD`). No HOD/admin, coordinator or student logins. Supersedes S11 and R3 |
+| R-F2 | No unlock approvals: a faculty member unlocks their own marks with a reason (5+ characters), recorded in `unlock_log` and the audit log; unlocking clears the class's results |
+| R-F3 | Schema rebuilt as 7 migrations (`001_structure` … `007_security`), 31 tables. Guide's ER changes: PROGRAM–ADMITS–STUDENT removed (students reach courses only through `enrollment`); SCORES replaced by an EVALUATION register (per student and CIE: quiz and test totals, kept by a trigger) while question-wise marks stay for CO attainment; the single EL mark and the SEE total sit on `enrollment` |
+| R-F4 | No surveys, Google Forms or indirect attainment: a CO's level comes from marks only (supersedes S1, R4, R5 and phase 8) |
+| R-F5 | No CSV upload (OCR only, as M1), no trends or heatmap views, no improvement actions, no programme analytics, no landing page |
+| R-F6 | UI: Sign in → My classes (cards with an 8-step progress strip) → class page with numbered steps: 1 Setup (COs, CO-PO map, pasted class list), 2-4 CIE 1-3 (scan PDF → review → save → lock, unlock with a reason), 5 SEE + EL, 6 Results (CO/PO attainment, likely reasons for COs below target, what-if), 7 Students (final marks, weak in a CO, at risk, per-student detail), 8 Course file (PDF) |
+| R-F7 | A separate "How the system works" page for evaluators: live ER diagram and an activity feed showing, for each faculty action, the tables touched, triggers and procedures run, rows changed and the audit-log entry, with replay; plus an audit-log check. Faculty screens show no tables or triggers |
+| R-F8 | Rules are fixed for faculty (read-only), versioned in `attainment_config`: target 60 %, levels 70 / 60 / 50 % of the class, CO and PO target 2.0, CO weights quiz 20 / test 30 / SEE 50, final marks best 2 of 3 CIEs 30 + EL 20 + SEE 50 |
+| R-F9 | Early-warning goal: at least 60 % recall and 60 % precision; cut-off `ew_flag_prob` = 0.35 (after CIE 1: 66.3 % / 66.4 %; after CIE 2: 75.8 % / 71.1 %) |
+| R-F10 | No real answer-sheet layout exists: the synthetic RVCE-style question paper and the 20-row cover page are used; the current OCR accuracy is accepted |
+| R-F11 | The course file has no college template; a presentable layout was designed |
+| R-F12 | Demo data: one department, 4 faculty, 357 students, 10 courses, 60 classes (2023-24 to 2026-27). Presenter `kavitha`; planted root cause IS352IA DBMS 2026-27 section A CO3 (level 0) → MA231TC Discrete Mathematics CO2 (r = 0.75, n = 60); live scan PDFs in `samples/` (git-ignored, rebuilt by the generator): IS352IA-B CIE 3 and SEE, IS354TA-A CIE 1-3 and SEE |
+
 ## Phase 1 — Schema and constraints (week 1) · Member A · ✅ done
 
-Output: approved ER diagram and DDL.
+Output: approved ER diagram and DDL. Rebuilt on 29 Nov 2026 (R-F3) as 31 tables: student logins,
+`unlock_request`, `indirect_attainment`, `improvement_action` and the dashboard views are gone;
+`evaluation` and `unlock_log` are new. Current schema: [docs/er-diagram.md](docs/er-diagram.md).
 
 1. ER diagram in `docs/` covering the 25 PRD tables plus the additions below.
 2. `db/migrations/001_schema.sql` — all tables with PKs and FKs (FR-1.x, FR-2.x, FR-3.1, FR-4.1).
@@ -154,7 +215,8 @@ Output: approved ER diagram and DDL.
 
 ## Phase 2 — Synthetic data (week 2) · Member B · ✅ done
 
-Output: database with 500k+ mark rows.
+Output: database with 500k+ mark rows. Regenerated on 29 Nov 2026 (R-F12) at demo size: 357
+students, 60 classes, about 140,000 question-wise marks, no surveys (`datagen/catalog.py`).
 
 1. `datagen/` produces departments → programmes → courses (with prerequisites) → offerings over
    3+ academic years → students, enrolments, assessments, questions, marks. Each offering gets CIE
@@ -167,7 +229,9 @@ Output: database with 500k+ mark rows.
 
 ## Phase 3 — Attainment engine (weeks 3–4) · Member A · ✅ done
 
-Output: engine that matches the worked example to two decimals.
+Output: engine that matches the worked example to two decimals. Since 29 Nov 2026 the engine has
+no indirect level and creates no improvement actions (steps 5.4, 5.5 and 5.8 below are history); the
+worked example now gives CO levels 3 / 2 / 0 at 80 / 65 / 45 %, PO1 2.17, PO2 1.20.
 
 1. Trigger `mark_guard` (`trg_check_mark`): reject marks outside 0..max and any write to a locked
    assessment; emit an audit row (FR-3.3, FR-3.5).
@@ -199,7 +263,8 @@ Output: engine that matches the worked example to two decimals.
 
 ## Phase 4 — MongoDB, ETL and audit chain (week 5) · Member B · ✅ done
 
-Output: integrated NoSQL layer.
+Output: integrated NoSQL layer. Since 29 Nov 2026 (R-F4) the surveys, the ETL and
+`indirect_attainment` are removed; MongoDB holds only the audit chain (steps 4-5).
 
 1. Collections `survey_responses` (unique index per S12) and `audit_log`.
 2. API reference checks: `offering_id`, `co_id` must exist in PostgreSQL before a survey insert (FR-5.1).
@@ -214,7 +279,9 @@ Output: integrated NoSQL layer.
 
 ## Phase 5 — Innovation features (week 6) · Member A (SQL), Member B (API) · ✅ done
 
-Output: root-cause report, what-if simulator, versioned rules.
+Output: root-cause report, what-if simulator, versioned rules. Since 29 Nov 2026 root cause shows as
+"likely reasons" on Results and per student on Students; the pre-filled improvement action (step 2)
+is gone with the actions (R-F5).
 
 1. Root-cause query: recursive CTE over `co_dependency` to depth 3, `corr()` on `student_co_score`
    for the same students, rank by `path_strength × r`; `n` and `r` thresholds from config (FR-6.2).
@@ -225,7 +292,9 @@ Output: root-cause report, what-if simulator, versioned rules.
 
 ## Phase 6 — API, UI, security, demo (week 7) · Member B (UI), both (tests) · ✅ done except step 5's final report
 
-Output: demo-ready system.
+Output: demo-ready system. Rewritten on 29 Nov 2026 (R-F1, R-F6, R-F7): one role, `copo_faculty`,
+with RLS limiting each teacher to their own classes; the admin, coordinator and student roles, unlock
+requests, the heatmap and trend screens are gone. Current API: [docs/api.md](docs/api.md).
 
 1. Auth: bcrypt hashes in `app_user`; each request sets `app.faculty_id` (faculty) or `app.usn`
    (student) (FR-7.1).
@@ -241,8 +310,11 @@ Output: demo-ready system.
 ## Phase 7 — Answer-sheet OCR (novelty)
 
 Status: built on `feat/answer-sheet-ocr` (merged, #12); reworked on `feat/ocr-combined-paper` for
-one PDF per sitting with both parts (decisions M1-M6 above). 18 tests; accuracy in
-[docs/ocr-evaluation.md](docs/ocr-evaluation.md).
+one PDF per sitting with both parts (decisions M1-M6 above). Accuracy in
+[docs/ocr-evaluation.md](docs/ocr-evaluation.md), accepted on 29 Nov 2026 (R-F10). Since the faculty
+redesign the endpoints are `POST /api/offerings/{id}/sittings/{cie1|cie2|cie3|see}/scan` and
+`.../save` ([docs/api.md](docs/api.md)), the parts are `Quiz n` and `Test n`, and questions keep the
+numbers printed on the paper; the step-by-step text below describes the build of 23 Nov.
 
 Output: a teacher uploads one PDF and gets the question paper and every student's marks, ready to
 confirm. FR-3.7–3.9, NFR-10.
@@ -293,8 +365,10 @@ confirm. FR-3.7–3.9, NFR-10.
 
 ## Phase 8 — Google Forms surveys and WhatsApp sharing
 
-Status: built on `feat/google-forms-surveys` (PR open); 7 tests with Google faked. Live use waits
-for the Google Cloud project (README: Google Forms surveys).
+**Removed on 29 Nov 2026 (R-F4):** no surveys, Google Forms or indirect attainment; the code, tables
+and tests below are gone. Kept here as history.
+
+Status then: built on `feat/google-forms-surveys` (merged, #13); 7 tests with Google faked.
 Decided 23 Nov 2026: the Google Cloud project is on Krrish's personal account (OAuth consent
 screen in Testing), each teacher connects their own Google account, responses come in by a
 Fetch button and a nightly job.
@@ -316,8 +390,10 @@ Output: a teacher clicks once to create the course-exit survey and once to share
 
 ## Phase 9 — Weak-student lists and early warning (novelty)
 
-Status: built on `feat/early-warning` (PR open); 6 tests; replayed on 2025-26 in
-[docs/early-warning-evaluation.md](docs/early-warning-evaluation.md).
+Status: built on `feat/early-warning` (merged, #14); replayed on 2025-26 in
+[docs/early-warning-evaluation.md](docs/early-warning-evaluation.md). Since 29 Nov 2026 the stages
+are "after CIE 1" and "after CIE 2", the goal is 60 % recall and 60 % precision and the cut-off is
+0.35 (R-F9); the figures in step 4 below are from the earlier dataset.
 
 Output: teachers see which students need help, during the term. FR-6.4, FR-6.5.
 
@@ -343,8 +419,10 @@ Output: teachers see which students need help, during the term. FR-6.4, FR-6.5.
 
 ## Phase 10 — Course-file PDF
 
-Status: built on `feat/course-file` (PR open); 3 tests. Sections follow PRD FR-6.6 until the
-college template (open question) is known; only `render` would change.
+Status: built on `feat/course-file` (merged, #15). The college has no template (R-F11); since
+29 Nov 2026 the sections are: how the levels are worked out, course outcomes, CO-PO map, CO and PO
+attainment, COs below target with likely reasons, and a summary of the final marks (no survey or
+improvement actions).
 
 Output: a PDF course file per offering. FR-6.6.
 
@@ -359,7 +437,9 @@ Output: a PDF course file per offering. FR-6.6.
 
 ## As built vs plan (2 Nov 2026)
 
-Where the build differs from the plan above:
+Where the build differs from the plan above. History: the survey and Google sign-in rows describe
+features removed on 29 Nov 2026 (R-F4), and the migration numbers are those of the old schema
+(now `001_structure` … `007_security`, R-F3).
 
 | Area | Plan | As built | Why |
 | --- | --- | --- | --- |
@@ -388,21 +468,22 @@ Where the build differs from the plan above:
 
 ## Test map
 
-Results of the last run: [docs/test-report.md](docs/test-report.md).
+Results of the last run: [docs/test-report.md](docs/test-report.md). The suite was rebuilt for the
+faculty-only schema on 29 Nov 2026 (110 tests); the survey, improvement-action, versioned-rule,
+concurrency and simple-flow test files of the old schema were removed with their features or folded
+into the files below.
 
-| PRD test | Location |
+| Area | Location |
 | --- | --- |
-| Correctness | `tests/test_worked_example.py`, `tests/test_component_weights.py` |
+| Correctness | `tests/test_worked_example.py`, `tests/test_scores.py` |
 | Constraints | `tests/test_constraints.py` |
-| Access control | `tests/test_rls.py` (faculty A vs B; student sees only own rows), `tests/test_api.py` |
+| Access control | `tests/test_rls.py` (faculty A vs B), `tests/test_api.py` |
 | Audit tamper | `tests/test_audit_chain.py` |
-| Performance | `docs/explain/` reports |
-| Root cause | `tests/test_root_cause.py` |
-| Simulator isolation | `tests/test_whatif_isolation.py` |
-| Concurrency | `tests/test_concurrency.py` |
-| Reproducibility | `tests/test_versioned_rules.py` |
-| Surveys and ETL | `tests/test_surveys_etl.py` |
+| Performance | `docs/explain/report.md` (old schema, to re-measure) |
+| Root cause | `tests/test_root_cause.py`; evaluation in `docs/root-cause-evaluation.md` |
+| What-if isolation | `tests/test_whatif.py` |
 | Answer-sheet OCR | `tests/test_ocr.py`; accuracy in `docs/ocr-evaluation.md` |
-| Google Forms surveys | `tests/test_survey_forms.py` |
-| Weak students, early warning | `tests/test_early_warning.py`; replay in `docs/early-warning-evaluation.md` |
-| Course file | `tests/test_course_file.py` |
+| Early warning | `tests/test_early_warning.py`; replay in `docs/early-warning-evaluation.md` |
+| Course file | `tests/test_api.py` |
+| How the system works | `tests/test_system.py` |
+| Demo data | `tests/test_datagen.py` |

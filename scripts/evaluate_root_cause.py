@@ -86,18 +86,18 @@ def main() -> None:
             print(lines[-1])
 
     with psycopg.connect(config.owner_dsn(args.dataset), row_factory=dict_row) as conn:
-        lines += ["", "## Main synthetic dataset: DBMS CO4, planted year 2024-25", "",
-                  "| Section | DBMS CO4 final | Candidate | r | n | Passes | Rank |",
+        lines += ["", "## Main synthetic dataset: DBMS CO3, 2026-27 (planted cause: Discrete Mathematics CO2)", "",
+                  "| Section | DBMS CO3 level | Candidate | r | n | Passes | Rank |",
                   "| --- | ---: | --- | ---: | ---: | --- | ---: |"]
         offerings = conn.execute("""
-            SELECT o.offering_id, o.section, co.co_id, ca.final_level
+            SELECT o.offering_id, o.section, co.co_id, ca.level
             FROM course_offering o JOIN course c USING (course_id)
-            JOIN course_outcome co ON co.course_id = c.course_id AND co.co_number = 4
+            JOIN course_outcome co ON co.course_id = c.course_id AND co.co_number = 3
             JOIN co_attainment ca ON ca.offering_id = o.offering_id AND ca.co_id = co.co_id
-            WHERE c.code = 'IS243' AND o.academic_year = '2024-25' ORDER BY o.section""").fetchall()
+            WHERE c.code = 'IS352IA' AND o.academic_year = '2026-27' ORDER BY o.section""").fetchall()
         for o in offerings:
             for r in conn.execute("SELECT * FROM fn_root_cause(%s, %s)", (o["offering_id"], o["co_id"])):
-                lines.append(f"| {o['section']} | {o['final_level']} | {r['up_course_code']} CO{r['up_co_number']} "
+                lines.append(f"| {o['section']} | {o['level']} | {r['up_course_code']} CO{r['up_co_number']} "
                              f"(depth {r['depth']}) | {r['correlation']} | {r['n']} | {'yes' if r['passes'] else 'no'} "
                              f"| {r['likely_cause_rank'] or ''} |")
 

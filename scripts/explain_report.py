@@ -34,7 +34,7 @@ BY_CO = "SELECT usn, offering_id, pct FROM student_co_score WHERE co_id = %(co)s
 OPERATIONS = [
     ("Scores for one CO across all offerings (root-cause path)", BY_CO, "runs"),
     ("CO aggregation, one offering", AGGREGATION, "runs"),
-    ("sp_compute_attainment, one offering", "CALL sp_compute_attainment(%(offering)s, p_refresh => false)", "runs"),
+    ("sp_compute_attainment, one offering", "CALL sp_compute_attainment(%(offering)s)", "runs"),
     ("sp_compute_all, whole programme", "CALL sp_compute_all()", 1),
 ]
 
@@ -66,7 +66,7 @@ def main() -> None:
             "config": conn.execute("SELECT config_id FROM v_offering_config WHERE offering_id = %s",
                                    (args.offering,)).fetchone()[0],
             "co": conn.execute("SELECT co_id FROM course_outcome co JOIN course c USING (course_id) "
-                               "WHERE c.code = 'IS231' AND co.co_number = 2").fetchone()[0],
+                               "WHERE c.code = 'MA231TC' AND co.co_number = 2").fetchone()[0],
         }
         conn.execute("ANALYZE")
         conn.commit()
@@ -105,7 +105,7 @@ def main() -> None:
         "The per-offering computation reads marks through constraint indexes that exist either way "
         "(`enrollment` UNIQUE `(offering_id, usn)` and the `student_question_mark` primary key), so its "
         "plan is the same with or without 006. The 006 indexes serve access by CO across offerings — "
-        "root-cause analysis and trends — which otherwise scans every mark.",
+        "root-cause analysis and early-warning training — which otherwise scans every mark.",
     ]
     for title, key in (("Without indexes", "without"), ("With indexes", "with")):
         lines += ["", f"## Plan (scores for one CO): {title}", "", "```", plans[key], "```"]

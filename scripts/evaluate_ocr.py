@@ -115,8 +115,8 @@ def main() -> None:
         "  its USN is unclear or shared, or the total written on it is not the sum of its marks.",
         "- Marks are chosen from 0 to the question's maximum and USNs among the enrolled students, so a",
         "  digit misread into an impossible value cannot be suggested.",
-        "- These are synthetic scans of a synthetic layout. The acceptance target is still an open question",
-        "  (PRD Section 10); real answer sheets will need their own measurement.",
+        "- These are synthetic scans of a synthetic layout. The current accuracy was accepted on 29 Nov 2026",
+        "  (no real answer-sheet layout exists); real answer sheets would need their own measurement.",
     ]
     out = config.ROOT / "docs" / "ocr-evaluation.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")

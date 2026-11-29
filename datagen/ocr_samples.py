@@ -2,10 +2,11 @@
 
   python -m datagen.ocr_samples --offering-id 42 --sitting CIE1 [--database copo] [--seed 7] [--out samples/x.pdf]
 
-One PDF per sitting (CIE1, CIE2 or SEE). Page 1 is a printed question paper: for a CIE, Part A (the
+One PDF per sitting (CIE1, CIE2, CIE3 or SEE). Page 1 is a printed question paper: for a CIE, Part A (the
 quiz) and Part B (the test) under their headings, numbered on across parts; for the SEE, one list.
-The questions are the offering's saved ones ('Quiz 1' and 'CIE Test 1' for CIE1, 'SEE' for SEE),
-or a typical paper when an assessment does not exist yet. Each later page is one student's cover
+The questions are the offering's saved ones (Quiz n and Test n for CIE n, SEE for the SEE), or a
+typical paper when an assessment does not exist yet. `python -m datagen.generate` writes the demo
+scans (samples/<course>-<section>-<sitting>.pdf) with the demo data's own marks model instead. Each later page is one student's cover
 page (api/ocr/layout.py) with marks for every question of both parts "handwritten" from MNIST's
 held-out digits, which the digit model never saw. Pages are rasterised and lightly rotated, shifted
 and noised like a scan, then saved as JPEG pages in an image-only PDF.
@@ -15,6 +16,7 @@ Everything is synthetic: no real question paper, answer sheet or student mark is
 """
 
 import argparse
+import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -42,6 +44,18 @@ STEMS = [
     "Discuss transaction isolation levels",
     "Write a recursive query",
 ]
+
+
+def stem(code: str, cos: list[int], used: dict[int, int], i: int) -> str:
+    """The next unused question text for the question's first CO (datagen/catalog.py
+    QUESTION_STEMS), or a generic one."""
+    from datagen.catalog import QUESTION_STEMS
+    by_co = QUESTION_STEMS.get(code, {}).get(cos[0]) if cos else None
+    if not by_co:
+        return STEMS[i % len(STEMS)]
+    n = used.get(cos[0], 0)
+    used[cos[0]] = n + 1
+    return by_co[n % len(by_co)]
 
 
 @dataclass
@@ -79,6 +93,7 @@ class Key:
     paper: Paper
     sheets: list[Sheet] = field(default_factory=list)
     absent: list[str] = field(default_factory=list)
+    meta: dict = field(default_factory=dict)  # which class and sitting the scan belongs to
 
 
 # ---------------------------------------------------------------- drawing
@@ -177,10 +192,16 @@ def build_pdf(key: Key, out: Path, seed: int = 7, digits: np.ndarray | None = No
     held_out = digits[TRAIN_SIZE:], labels[TRAIN_SIZE:]
     by_label = {d: held_out[0][held_out[1] == d] for d in range(10)}
 
+    def jpeg(img: np.ndarray) -> bytes:
+        # JPEG, as scanners save: a noisy page as PNG is ~1.8 MB, as JPEG ~0.2 MB.
+        ok, data = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, jpeg_quality])
+        return data.tobytes()
+
     scratch = fitz.open()
-    pages = [scan(question_paper(scratch, key.paper), rng, rough)]
+    pages = [jpeg(scan(question_paper(scratch, key.paper), rng, rough))]
+    blank = cover_blank(scratch)                # the printed cover page is the same on every sheet
     for sheet in key.sheets:
-        img = cover_blank(scratch)
+        img = blank.copy()
         write_number(img, layout.USN_YEAR, int(sheet.usn[3:5]), by_label, rng, 2, "0")
         write_number(img, layout.USN_ROLL, int(sheet.usn[7:10]), by_label, rng, 3, "0")
         for q in key.paper.questions:          # Q7 on the paper is written in row Q7
@@ -188,14 +209,12 @@ def build_pdf(key: Key, out: Path, seed: int = 7, digits: np.ndarray | None = No
         sheet.total = sum(sheet.marks.values())
         write_number(img, layout.TOTAL, sheet.total, by_label, rng, 3)
         sheet.page = len(pages) + 1
-        pages.append(scan(img, rng, rough))
+        pages.append(jpeg(scan(img, rng, rough)))
 
     pdf = fitz.open()
-    for img in pages:
-        # JPEG, as scanners save: a noisy page as PNG is ~1.8 MB, as JPEG ~0.2 MB.
-        ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, jpeg_quality])
+    for jpg in pages:
         page = pdf.new_page(width=layout.PAGE_W, height=layout.PAGE_H)
-        page.insert_image(page.rect, stream=jpg.tobytes())
+        page.insert_image(page.rect, stream=jpg)
     out.parent.mkdir(parents=True, exist_ok=True)
     pdf.save(out, deflate=True)
     out.with_suffix(".json").write_text(json.dumps(asdict(key), indent=1))
@@ -215,16 +234,42 @@ def random_key(paper: Paper, usns: list[str], rng: np.random.Generator, absent_s
     return key
 
 
+def class_key(paper: Paper, usns: list[str], rng: np.random.Generator, absent_share: float = 0.03) -> Key:
+    """Marks a real class might get, for a scan of any class (the command line below): like the demo
+    data (datagen/generate.py), each student has one skill per CO, mostly their general ability,
+    which stays the same in every sitting (seeded from the USN); each mark adds a good or bad day."""
+    from datagen import generate as g
+    key = Key(paper=paper)
+    for usn in usns:
+        if rng.random() < absent_share:
+            key.absent.append(usn)
+            continue
+        own = np.random.default_rng(int.from_bytes(hashlib.sha256(usn.encode()).digest()[:8], "big"))
+        skill = g.ABILITY * own.normal() + g.UNIQUE * own.normal(size=9)
+        day = rng.normal(0, g.DAY_SD)
+        marks = {}
+        for q in paper.questions:
+            z = float(np.mean([skill[(c - 1) % 9] for c in q.cos or [1]]))
+            kind = "SEE" if q.part is None else ("QUIZ" if q.part == "A" else "TEST")
+            frac = g.sigmoid(g.COMPONENT_EASE[kind] + g.SLOPE * z + day + rng.normal(0, g.QUESTION_NOISE))
+            marks[q.q_no] = int(np.clip(round(frac * q.max_marks), 0, q.max_marks))
+        key.sheets.append(Sheet(usn=usn, marks=marks))
+    rng.shuffle(key.sheets)
+    return key
+
+
 # ---------------------------------------------------------------- from the database
 
-# A typical paper per part, used when the assessment does not exist yet: (maxima, COs to cycle).
-TYPICAL = {"CIE1": {"A": ([2] * 5, [1, 2, 3]), "B": ([10, 10, 10, 10, 5, 5], [1, 2, 3])},
-           "CIE2": {"A": ([2] * 5, [3, 4, 5]), "B": ([10, 10, 10, 10, 5, 5], [3, 4, 5])},
-           "SEE": {"B": ([10] * 10, [1, 2, 3, 4, 5])}}
+# A typical paper per part, used when the assessment does not exist yet: (maxima, COs to cycle),
+# shaped like the demo papers (datagen/generate.py paper()).
+TYPICAL = {"CIE1": {"A": ([2] * 5, [1, 2]), "B": ([10] * 5, [1, 2])},
+           "CIE2": {"A": ([2] * 5, [2, 3, 4]), "B": ([10] * 5, [2, 3, 4])},
+           "CIE3": {"A": ([2] * 5, [4, 5]), "B": ([10] * 5, [4, 5])},
+           "SEE": {"B": ([2] * 10 + [16] * 5, [1, 2, 3, 4, 5])}}
 
 
 def paper_from_db(conn, offering_id: int, sitting: str, rng: np.random.Generator) -> tuple[Paper, list[str]]:
-    from api.ocr.paper import SITTINGS
+    from datagen.generate import assessments_of
     o = conn.execute("""
         SELECT c.code, c.title, c.course_id FROM course_offering o JOIN course c USING (course_id)
         WHERE o.offering_id = %s""", (offering_id,)).fetchone()
@@ -233,27 +278,28 @@ def paper_from_db(conn, offering_id: int, sitting: str, rng: np.random.Generator
     course_cos = [r["co_number"] for r in conn.execute(
         "SELECT co_number FROM course_outcome WHERE course_id = %s ORDER BY co_number", (o["course_id"],))]
     questions: list[Question] = []
-    for part, (name, _) in SITTINGS[sitting]["parts"].items():
+    used: dict[int, int] = {}
+    for part, kind, cie in assessments_of(sitting):
         rows = conn.execute("""
             SELECT q.max_marks, coalesce(q.bloom_level, 0) AS bloom, array_agg(co.co_number ORDER BY co.co_number) AS cos
             FROM assessment a JOIN assessment_question q USING (assessment_id)
             JOIN question_co_map m USING (question_id) JOIN course_outcome co USING (co_id)
-            WHERE a.offering_id = %s AND a.name = %s GROUP BY q.question_id ORDER BY q.question_id""",
-                            (offering_id, name)).fetchall()
+            WHERE a.offering_id = %s AND a.type = %s AND a.cie_no IS NOT DISTINCT FROM %s
+            GROUP BY q.question_id ORDER BY q.question_id""", (offering_id, kind, cie)).fetchall()
         if not rows:
-            maxima, cos = TYPICAL[sitting][part]
+            maxima, cos = TYPICAL[sitting][part or "B"]
             cos = [c for c in cos if c in course_cos] or course_cos[:1]
             rows = [{"max_marks": m, "bloom": 0, "cos": [cos[i % len(cos)]]} for i, m in enumerate(maxima)]
         for r in rows:
             i = len(questions)
             questions.append(Question(q_no=f"Q{i + 1}", max_marks=int(r["max_marks"]), cos=list(r["cos"]),
-                                      bloom=int(r["bloom"]) or int(rng.integers(1, 5)), text=STEMS[i % len(STEMS)],
-                                      part=part if sitting != "SEE" else None))
+                                      bloom=int(r["bloom"]) or int(rng.integers(1, 5)), text=stem(o["code"], list(r["cos"]), used, i),
+                                      part=part))
     if len(questions) > layout.MAX_QUESTIONS:
         raise SystemExit(f"the {sitting} paper has {len(questions)} questions; the cover page has {layout.MAX_QUESTIONS} rows")
     usns = [r["usn"] for r in conn.execute(
         "SELECT usn FROM enrollment WHERE offering_id = %s ORDER BY usn", (offering_id,))]
-    heading = SITTINGS[sitting]["label"]
+    heading = "SEE" if sitting == "SEE" else f"CIE {sitting[-1]}"
     return Paper(o["code"], o["title"], heading, sum(q.max_marks for q in questions), questions), usns
 
 
@@ -265,16 +311,18 @@ def main() -> None:
 
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--offering-id", type=int, required=True)
-    p.add_argument("--sitting", choices=["CIE1", "CIE2", "SEE"], required=True)
+    p.add_argument("--sitting", choices=["CIE1", "CIE2", "CIE3", "SEE"], required=True)
     p.add_argument("--database", default=None)
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--out", type=Path, default=None)
     args = p.parse_args()
-    rng = np.random.default_rng(args.seed)
+    # Each sitting gets its own draws, so a student's CIE 1, 2 and 3 marks differ.
+    rng = np.random.default_rng([args.seed, ["CIE1", "CIE2", "CIE3", "SEE"].index(args.sitting)])
     with psycopg.connect(config.owner_dsn(args.database), row_factory=dict_row) as conn:
         paper, usns = paper_from_db(conn, args.offering_id, args.sitting, rng)
     out = args.out or config.ROOT / "samples" / f"offering-{args.offering_id}-{args.sitting.lower()}.pdf"
-    key = random_key(paper, usns, rng)
+    key = class_key(paper, usns, rng)
+    key.meta = {"offering_id": args.offering_id, "sitting": args.sitting}
     build_pdf(key, out, seed=args.seed)
     print(f"wrote {out} ({len(key.sheets) + 1} pages, {len(key.absent)} absent) and {out.with_suffix('.json').name}")
 
