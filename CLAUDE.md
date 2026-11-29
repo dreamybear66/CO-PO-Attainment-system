@@ -1,13 +1,17 @@
 # CO-PO Attainment Management System
 
-DBMS (CD252IA) project, Dept. of ISE, RVCE — Team 2. PostgreSQL + MongoDB system that automates a
-teacher's CO-PO work: it computes Course Outcome (CO) and Program Outcome (PO) attainment from
-question-wise marks and surveys, and (planned) reads marks from scanned answer sheets, runs the
-course-exit survey as a Google Form, lists weak students and writes the course file. It is not an
-NBA/NAAC accreditation tool.
+DBMS (CD252IA) project, Dept. of ISE, RVCE — Team 2. PostgreSQL + MongoDB system for faculty
+members only: a faculty member sets up a course's COs, CO-PO map and class list, scans each
+sitting's answer sheets (OCR suggests, the teacher confirms), locks the marks, computes Course
+Outcome (CO) and Program Outcome (PO) attainment from question-wise marks, sees weak and at-risk
+students and downloads the course file. It is not an NBA/NAAC accreditation tool.
 
+- Design of 29 Nov 2026 (from the guide-signed synopsis, SRS and ER diagram): faculty-only logins,
+  no surveys or indirect attainment, EVALUATION register (quiz/test per CIE), fixed versioned rules,
+  self-unlock with a reason, and a "How the system works" page for evaluators.
 - Product requirements: PRD (Claude Doc) — https://claude.ai/artifact/G8HdvxVTjQ47XZ6AeEhard
-- Build plan: [implementation.md](implementation.md)
+  (written before the 29 Nov redesign; where they differ, this file and `docs/api.md` win)
+- API contract: [docs/api.md](docs/api.md) · Build plan: [implementation.md](implementation.md)
 
 ## Git workflow
 
@@ -30,12 +34,14 @@ NBA/NAAC accreditation tool.
 - Goal: less manual work for teachers. Accreditation reports (NBA SAR / NAAC SSR) are not a goal.
 - Novelties: answer-sheet OCR, early-warning prediction and root-cause analysis. The what-if
   simulator, versioned rules and audit log are supporting features.
-- Free tools only: local OCR, the free Google Forms API and WhatsApp share links. No paid API
-  (WhatsApp Business API, cloud OCR or vision) without asking first.
+- Users: faculty members only. No student, HOD, coordinator or admin logins.
+- Faculty screens show only what a teacher needs; how the software is built (tables, triggers,
+  hashes, tech stack) appears only on the "How the system works" page.
+- Free tools only: local OCR. No paid API (cloud OCR or vision) without asking first.
 - OCR and prediction only suggest: no OCR-read value is saved until the teacher confirms it, and
   early-warning output never changes official attainment.
-- Survey identity (college email, USN, name, phone) is used only to match the student; store only
-  a hashed USN.
+- No surveys, no CSV marks upload, no trends or improvement-action screens (removed 29 Nov 2026).
+- Calculation rules are fixed for faculty (read-only), versioned in `attainment_config`.
 - SAP / ERP export is deferred — do not build it unless asked.
 - Synthetic data only; never commit real student marks or real answer-sheet scans.
 - Thresholds, targets and weights are data in `attainment_config`, never hard-coded.
