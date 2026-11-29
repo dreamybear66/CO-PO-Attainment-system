@@ -171,8 +171,9 @@ BEGIN
     CALL sp_store_attainment(ARRAY[v_rules], p_scenario_id);
 END $$;
 
--- Compute every class whose papers are all locked, in one set-based pass. Maintenance only (the
--- data generator uses it for earlier terms).
+-- Compute every finished class (SEE and EL locked, every paper locked), in one set-based pass.
+-- A class part-way through the term is skipped: some of its COs are not tested yet. Maintenance
+-- only (the data generator and the demo script use it).
 CREATE PROCEDURE sp_compute_all()
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
@@ -188,7 +189,8 @@ BEGIN
     FROM course_offering o
     JOIN v_offering_config oc ON oc.offering_id = o.offering_id
     JOIN attainment_config c  ON c.config_id = oc.config_id
-    WHERE EXISTS (SELECT 1 FROM assessment a WHERE a.offering_id = o.offering_id)
+    WHERE EXISTS (SELECT 1 FROM assessment a WHERE a.offering_id = o.offering_id AND a.type = 'SEE')
+      AND o.el_locked_at IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM assessment a WHERE a.offering_id = o.offering_id AND NOT a.locked);
     IF v_rules IS NOT NULL THEN
         CALL sp_store_attainment(v_rules);
