@@ -11,7 +11,7 @@ Three features go beyond automation: **answer-sheet OCR**, **early-warning predi
 **prerequisite-aware root-cause analysis**. The calculation rules live in the database, versioned,
 and every change goes into a tamper-evident audit log.
 
-**Status (29 Nov 2026):** the faculty-only design is on `main`; 111 tests
+**Status (29 Nov 2026):** the faculty-only design is on `main`; 112 tests
 pass ([docs/test-report.md](docs/test-report.md)).
 
 - Build history and decisions: [implementation.md](implementation.md)
@@ -349,7 +349,7 @@ works** moves pending changes into the chain first, then verifies it.
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-111 tests pass in a few minutes. They rebuild `copo_test` (never `copo`) and re-seed the worked
+112 tests pass in a few minutes. They rebuild `copo_test` (never `copo`) and re-seed the worked
 example: CO levels 3 / 2 / 0 at 80.00 / 65.00 / 45.00 %, PO1 2.17, PO2 1.20. The real-scan OCR test
 needs Tesseract and the digit model and is skipped without them. Per-file results:
 [docs/test-report.md](docs/test-report.md).
