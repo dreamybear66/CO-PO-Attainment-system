@@ -1,4 +1,4 @@
-"""Minimal root-cause scenarios for tests and the evaluation script (PRD Section 11.6).
+"""Minimal root-cause scenarios for tests and the evaluation script.
 
 Three courses in a prerequisite chain, one offering each, n students, one SEE per offering with
 one 10-mark question per CO:
@@ -36,13 +36,13 @@ def build(conn, *, n: int = 60, effect: float = 0.8, noise: float = 0.5, seed: i
     conn.execute("""
         INSERT INTO department VALUES (1, 'Scenario Dept');
         INSERT INTO program VALUES (1, 1, 'Scenario Programme', 'B.E.');
-        INSERT INTO faculty VALUES (1, 1, 'Scenario Faculty', 'scenario@example.edu'),
-                                   (2, 1, 'Other Faculty', 'other@example.edu');
+        INSERT INTO faculty (faculty_id, dept_id, name, email)
+        VALUES (1, 1, 'Scenario Faculty', 'scenario@example.edu'), (2, 1, 'Other Faculty', 'other@example.edu');
         INSERT INTO program_outcome VALUES (1, 1, 'PO1', 'PO', 'Engineering knowledge');
         INSERT INTO attainment_config (config_id, program_id, target_pct, l3_pct, l2_pct, l1_pct,
-            direct_weight, indirect_weight, co_target_level, po_target_level, valid_from)
-        VALUES (1, 1, 60, 70, 60, 50, 80, 20, 2.0, 2.0, '2020-08-01');
-        INSERT INTO config_component_weight VALUES (1, 'CIE_THEORY', 30), (1, 'CIE_QUIZ', 20), (1, 'SEE', 50);
+            co_target_level, po_target_level, valid_from)
+        VALUES (1, 1, 60, 70, 60, 50, 2.0, 2.0, '2020-08-01');
+        INSERT INTO config_component_weight VALUES (1, 'TEST', 30), (1, 'QUIZ', 20), (1, 'SEE', 50);
     """)
     for cid, code, sem, year, term in COURSES:
         conn.execute("INSERT INTO course VALUES (%s, %s, %s, 4, %s, 1)", (cid, code, code, sem))
@@ -55,9 +55,9 @@ def build(conn, *, n: int = 60, effect: float = 0.8, noise: float = 0.5, seed: i
                  (WEAK, CAUSE, WEAK, DECOY, CAUSE, DEEP))
 
     usns = [f"1RV23SC{i:03d}" for i in range(1, n + 1)]
-    with conn.cursor().copy("COPY student (usn, name, program_id, admission_year, section) FROM STDIN") as cp:
+    with conn.cursor().copy("COPY student (usn, name, admission_year) FROM STDIN") as cp:
         for u in usns:
-            cp.write_row((u, u, 1, 2023, "A"))
+            cp.write_row((u, u, 2023))
 
     skill = {co: rng.normal(size=n) for cid, *_ in COURSES for co in (co_id(cid, k) for k in range(1, 6))}
     skill[CAUSE] = 0.7 * skill[DEEP] + np.sqrt(1 - 0.49) * skill[CAUSE]
@@ -65,14 +65,17 @@ def build(conn, *, n: int = 60, effect: float = 0.8, noise: float = 0.5, seed: i
 
     enrollment = 0
     for cid, *_ in COURSES:
-        conn.execute("INSERT INTO assessment VALUES (%s, %s, 'SEE', 'SEE', 50, false, NULL)", (cid, cid))
+        conn.execute("INSERT INTO assessment (assessment_id, offering_id, type, name, max_marks) "
+                     "VALUES (%s, %s, 'SEE', 'SEE', 50)", (cid, cid))
         for k in range(1, 6):
-            conn.execute("INSERT INTO assessment_question VALUES (%s, %s, %s, 10)", (co_id(cid, k), cid, f"Q{k}"))
+            conn.execute("INSERT INTO assessment_question (question_id, assessment_id, q_no, max_marks) "
+                         "VALUES (%s, %s, %s, 10)", (co_id(cid, k), cid, f"Q{k}"))
             conn.execute("INSERT INTO question_co_map VALUES (%s, %s, 1)", (co_id(cid, k), co_id(cid, k)))
         rows = []
         for i, u in enumerate(usns):
             enrollment += 1
-            conn.execute("INSERT INTO enrollment VALUES (%s, %s, %s)", (enrollment, cid, u))
+            conn.execute("INSERT INTO enrollment (enrollment_id, offering_id, usn) VALUES (%s, %s, %s)",
+                         (enrollment, cid, u))
             for k in range(1, 6):
                 z = skill[co_id(cid, k)][i] + noise * rng.normal()
                 rows.append((enrollment, co_id(cid, k), float(np.clip(np.round(10 / (1 + np.exp(-(0.7 + 1.1 * z)))), 0, 10))))
