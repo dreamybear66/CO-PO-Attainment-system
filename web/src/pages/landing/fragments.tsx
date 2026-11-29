@@ -119,7 +119,7 @@ export function RiskFragment() {
   ]
   return (
     <div className="ui ui-portrait" data-ui>
-      <div className="ui-head"><b>Early warning</b><span>After CIE 2 · chance of missing a CO</span></div>
+      <div className="ui-head"><b>Early warning</b><span>Example · after CIE 2 · chance of missing a CO</span></div>
       <div className="ui-body">
         {rows.map((r) => (
           <div className="ui-risk" key={r.usn}>
