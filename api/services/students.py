@@ -63,12 +63,17 @@ def overview(conn, offering_id: int) -> dict:
     weak = _weak(conn, offering_id, rules)
     risks = {} if rules else _risks(conn, offering_id)
     rows = conn.execute("""
-        SELECT f.usn, s.name, f.cie1_pct, f.cie2_pct, f.cie3_pct, f.dropped_cies, f.el_got, f.el_max,
+        SELECT f.usn, s.name, f.dropped_cies, f.el_got, f.el_max,
                f.see_got, f.see_max, f.total, f.out_of
         FROM student_final_marks f JOIN student s USING (usn)
         WHERE f.offering_id = %s ORDER BY f.usn""", (offering_id,)).fetchall()
+    # Each CIE as marks out of its maximum (quiz + test, e.g. 47 of 60), from the EVALUATION register.
+    cies: dict[str, dict] = {}
+    for c in conn.execute("SELECT usn, cie_no, got, max, pct FROM student_cie_result WHERE offering_id = %s",
+                          (offering_id,)).fetchall():
+        cies.setdefault(c["usn"], {})[str(c["cie_no"])] = {"got": c["got"], "max": c["max"], "pct": c["pct"]}
     out = [{"usn": r["usn"], "name": r["name"],
-            "cie": {"1": r["cie1_pct"], "2": r["cie2_pct"], "3": r["cie3_pct"]},
+            "cie": {n: cies.get(r["usn"], {}).get(n) for n in ("1", "2", "3")},
             "dropped_cies": r["dropped_cies"], "el": r["el_got"], "el_max": r["el_max"],
             "see": r["see_got"], "see_max": r["see_max"], "total": r["total"], "out_of": r["out_of"],
             "weak_cos": weak.get(r["usn"], []), "risk_cos": risks.get(r["usn"], [])} for r in rows]

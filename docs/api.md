@@ -149,7 +149,7 @@ no new sheet keep them. Locking a CIE also re-runs the early warning in the back
 
 `GET /api/offerings/{id}/students` →
 ```json
-{ "rows": [{"usn": "1RV24IS001", "name": "...", "cie": {"1": "78.00", "2": "64.00", "3": null},
+{ "rows": [{"usn": "1RV24IS001", "name": "...", "cie": {"1": {"got": "47.00", "max": "60.00", "pct": "78.33"}, "2": {"got": "38.50", "max": "60.00", "pct": "64.17"}, "3": null},
             "dropped_cies": [2], "el": "16.00", "el_max": "20.00", "see": "61.00", "see_max": "100.00",
             "total": "71.20", "out_of": "100", "weak_cos": [3], "risk_cos": [{"co_number": 3, "probability": "0.72"}]}],
   "early_warning": {"computed_at": "...", "stage": "after CIE 2", "flagged": 9} }

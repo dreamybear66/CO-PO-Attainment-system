@@ -39,7 +39,7 @@ def read_pdf(data: bytes, fallback: list[dict] | None = None) -> dict:
     questions are used instead (the saved ones) and a warning says so."""
     images = pages(data)
     qp = paper.read(images[0])
-    qp.pop("text", None)
+    qp["header"] = "\n".join((qp.pop("text", None) or "").splitlines()[:6])   # course code check
     if not qp["questions"] and fallback:
         qp["questions"] = [dict(q) for q in fallback]
         qp["warnings"].append("No questions were read on page 1; the saved questions are used")

@@ -6,14 +6,34 @@ corrects the suggestion and sends it back to `save`. Questions keep the paper's 
 also the rows of the cover page.
 """
 
+import re
+
 from api.ocr import layout, reader
 
 PART_TYPE = {"A": "QUIZ", "B": "TEST"}
 CLEAN, UNSURE = 0.95, 0.5          # a question line read cleanly / one with a problem to check
+COURSE_CODE = re.compile(r"\b[A-Z]{2}\d{3}[A-Z0-9]{1,3}\b")   # IS352IA, MA231TC, ...
+HEADER_LINES = 6                    # the course code is printed in the paper's heading
 
 
 class ScanError(ValueError):
     """The PDF cannot give a suggestion; the message says why."""
+
+
+def _plain(code: str) -> str:
+    """A course code with the letters OCR confuses with digits folded together (O/0, I/l/1, S/5)."""
+    return code.upper().translate(str.maketrans("OILS", "0115"))
+
+
+def check_course(text: str | None, code: str) -> None:
+    """Refuse a question paper printed for another course (for example the Software Engineering
+    CIE uploaded to a DBMS class). Silent when page 1 shows no course code at all."""
+    header = "\n".join((text or "").splitlines()[:HEADER_LINES]).upper()
+    found = COURSE_CODE.findall(header)
+    if not found or any(_plain(f) == _plain(code) for f in found):
+        return
+    raise ScanError(f"This question paper is for {found[0]}, but this class is {code}. "
+                    "Check that you picked the right PDF.")
 
 
 def fallback(papers: list[dict]) -> list[dict]:
@@ -68,8 +88,11 @@ def _sheet(item: dict) -> dict:
             "absent": False, "check": item["check"], "problems": item["problems"]}
 
 
-def suggest(raw: dict, sitting: str, course_cos: set[int], enrolled: list[str], threshold: float) -> dict:
+def suggest(raw: dict, sitting: str, course_cos: set[int], enrolled: list[str], threshold: float,
+            course_code: str | None = None) -> dict:
     paper = raw["paper"]
+    if course_code:
+        check_course(paper.get("header"), course_code)
     warnings = list(paper["warnings"])
     questions = _questions(paper, warnings)
     total = sum(q["max_marks"] for q in questions)

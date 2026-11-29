@@ -7,7 +7,7 @@ changes (S1–S13) refer to the [PRD](https://claude.ai/artifact/G8HdvxVTjQ47XZ6
 
 On 29 Nov 2026 the system was redesigned for faculty members only, from the guide-signed synopsis,
 SRS and ER diagram (decisions R-F1 to R-F12 below): the schema was rebuilt as 7 migrations
-(31 tables), the API and web app were rewritten around an 8-step class page, and 110 tests pass.
+(31 tables), the API and web app were rewritten around an 8-step class page, and 111 tests pass.
 Several features of the earlier phases were removed then (surveys and Google Forms, indirect
 attainment, improvement actions, trends and heatmaps, programme analytics, the landing page, the
 HOD, coordinator and student logins, unlock approvals); the phase sections below keep their history
@@ -35,7 +35,7 @@ added phases 7-10.
 | Combined paper, no CSV | Merged | `feat/ocr-combined-paper` · #17 | One scanned PDF per sitting (Part A quiz + Part B test), 20-row cover page, typed EL marks, CSV upload removed; decisions M1-M6 |
 | Scan review fixes | Merged | `fix/scan-review-save` · #18 | Save bar kept in view on the scan review; Bloom field re-read so no question line is dropped |
 | Simple flow | PR open | `feat/simple-flow` · #19 | CIE 3, best 2 of 3 CIEs per student (CO scores and final total), single-mark EL outside CO attainment, weights 30/20/50, final marks, root cause per student, semester picker; what-if, trends, actions and rule versions hidden; Root cause tab removed, simpler Attainment and Students tabs without calculation notes, class-like demo data and samples. Decisions F1-F11 |
-| Faculty redesign (29 Nov 2026) | Merged into `main` (pushed directly, 29 Nov 2026) | `feat/faculty-redesign` (on top of `feat/simple-flow`) | Faculty-only logins; 7 migrations, 31 tables (EVALUATION register, `unlock_log`); 8-step class page; How the system works page (live ER diagram, activity feed with replay, audit check); new demo data; 110 tests. Decisions R-F1 to R-F12 |
+| Faculty redesign (29 Nov 2026) | Merged into `main` (pushed directly, 29 Nov 2026) | `feat/faculty-redesign` (on top of `feat/simple-flow`) | Faculty-only logins; 7 migrations, 31 tables (EVALUATION register, `unlock_log`); 8-step class page; How the system works page (live ER diagram, activity feed with replay, audit check); new demo data; 111 tests. Decisions R-F1 to R-F12 |
 
 ## Pending
 
@@ -469,7 +469,7 @@ features removed on 29 Nov 2026 (R-F4), and the migration numbers are those of t
 ## Test map
 
 Results of the last run: [docs/test-report.md](docs/test-report.md). The suite was rebuilt for the
-faculty-only schema on 29 Nov 2026 (110 tests); the survey, improvement-action, versioned-rule,
+faculty-only schema on 29 Nov 2026 (111 tests); the survey, improvement-action, versioned-rule,
 concurrency and simple-flow test files of the old schema were removed with their features or folded
 into the files below.
 

@@ -92,7 +92,8 @@ export type WhatIf = {
 // ---------- step 7: students ----------
 export type EarlyWarning = { computed_at: string | null; stage: string | null; flagged: number }
 export type StudentRow = {
-  usn: string; name: string; cie: Record<string, Num>; dropped_cies: number[]
+  /** Each CIE as marks out of its maximum (quiz + test, e.g. 47 of 60); null when not written yet. */
+  usn: string; name: string; cie: Record<string, { got: Num; max: Num; pct: Num } | null>; dropped_cies: number[]
   el: Num; el_max: Num; see: Num; see_max: Num; total: Num; out_of: Num
   weak_cos: number[]; risk_cos: { co_number: number; probability: Num }[]
 }
