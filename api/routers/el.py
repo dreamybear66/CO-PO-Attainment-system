@@ -25,7 +25,7 @@ class ElRowIn(BaseModel):
 
 
 class ElIn(BaseModel):
-    el_max: Decimal | None = Field(default=None, gt=0, le=1000)
+    el_max: Decimal | None = Field(default=None, gt=0, le=100)
     rows: list[ElRowIn] = Field(default_factory=list, max_length=2000)
 
 

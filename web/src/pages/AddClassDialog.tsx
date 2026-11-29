@@ -23,12 +23,12 @@ export function AddClassDialog({ catalog, onClose, onCreated }: { catalog: Catal
 
   const problems: Record<string, string | null> = {
     course: mode === 'existing' && !courseId ? 'Choose a course' : null,
-    code: mode === 'new' && !/^[A-Za-z0-9]{4,12}$/.test(code.trim()) ? 'Enter a course code such as IS353IA' : null,
+    code: mode === 'new' && !/^[A-Za-z0-9]{4,10}$/.test(code.trim()) ? 'Enter a course code such as IS353IA' : null,
     title: mode === 'new' && title.trim().length < 3 ? 'Enter the course title' : null,
     credits: mode === 'new' && !(Number(credits) > 0 && Number(credits) <= 10) ? 'Credits from 0.5 to 10' : null,
     semester: mode === 'new' && !(Number.isInteger(Number(semester)) && Number(semester) >= 1 && Number(semester) <= 8) ? 'Semester 1 to 8' : null,
     year: !/^\d{4}-\d{2}$/.test(year.trim()) ? 'Write it as 2026-27' : null,
-    section: !/^[A-Za-z0-9]{1,3}$/.test(section.trim()) ? 'A section such as A or B' : null,
+    section: !/^[A-Za-z]$/.test(section.trim()) ? 'One letter, such as A or B' : null,
     elMax: elMax.trim() && !(Number.isInteger(Number(elMax)) && Number(elMax) >= 1 && Number(elMax) <= 100) ? 'A whole number from 1 to 100, or leave blank' : null,
   }
   const ok = Object.values(problems).every((p) => !p)

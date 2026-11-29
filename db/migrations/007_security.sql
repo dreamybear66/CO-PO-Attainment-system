@@ -88,7 +88,11 @@ GRANT SELECT, INSERT ON course, course_prerequisite TO copo_faculty;
 GRANT UPDATE (title, credits, semester) ON course TO copo_faculty;
 GRANT SELECT, INSERT, UPDATE, DELETE ON course_outcome, co_po_map, co_dependency TO copo_faculty;
 -- own classes
-GRANT SELECT, INSERT, DELETE ON course_offering, enrollment TO copo_faculty;
+GRANT SELECT, DELETE ON course_offering, enrollment TO copo_faculty;
+-- column-level INSERT: a new class cannot start EL-locked, and an enrolment cannot bring its own SEE total or EL
+-- mark (see_marks is filled only by the evaluation trigger from the scanned SEE marks)
+GRANT INSERT (course_id, academic_year, term, faculty_id, section, el_max) ON course_offering TO copo_faculty;
+GRANT INSERT (offering_id, usn) ON enrollment TO copo_faculty;
 GRANT UPDATE (el_max, el_locked_at) ON course_offering TO copo_faculty;
 GRANT UPDATE (el_marks, el_absent) ON enrollment TO copo_faculty;
 GRANT SELECT, INSERT, UPDATE (name) ON student TO copo_faculty;

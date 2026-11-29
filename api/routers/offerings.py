@@ -19,12 +19,12 @@ class OfferingIn(BaseModel):
     course_id: int | None = None
     code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{4,10}$")
     title: str | None = Field(default=None, min_length=2, max_length=120)
-    credits: Decimal | None = Field(default=None, gt=0, le=20)
+    credits: Decimal | None = Field(default=None, gt=0, le=10)
     semester: int | None = Field(default=None, ge=1, le=8)
     academic_year: str = Field(pattern=r"^\d{4}-\d{2}$")
     term: Literal["odd", "even"]
     section: str = Field(pattern=r"^[A-Za-z]$")
-    el_max: Decimal | None = Field(default=None, gt=0, le=1000)
+    el_max: Decimal | None = Field(default=None, gt=0, le=100)
 
     @model_validator(mode="after")
     def course_given(self):

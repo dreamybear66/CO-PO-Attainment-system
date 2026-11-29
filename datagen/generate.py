@@ -359,10 +359,10 @@ class Builder:
                                             sum(q.max_marks for _, q in mine)))
                     if sitting in locked:
                         (self.lock_first if done else self.lock_after).append(aid)
-                    for n, (j, q) in enumerate(mine, start=1):
+                    for j, q in mine:
                         ids["question"] += 1
                         qid = ids["question"]
-                        r["assessment_question"].append((qid, aid, f"Q{n}", q.max_marks, q.bloom))
+                        r["assessment_question"].append((qid, aid, f"Q{q.q_no}", q.max_marks, q.bloom))   # numbered on across parts
                         r["question_co_map"].append((qid, self.co_id[(cp.code, q.co)], 1))
                         for eid, m, a in zip(eids, marks[:, j], absent):
                             r["student_question_mark"].append((eid, qid, None, True) if a else (eid, qid, float(m), False))

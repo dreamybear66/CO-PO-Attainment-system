@@ -42,6 +42,16 @@ def test_another_teachers_marks_cannot_be_changed(two_teachers, as_faculty):
                   "VALUES (1, '2026-27', 'odd', 1, 'B')")                    # a class for someone else
 
 
+def test_teacher_cannot_insert_derived_or_lock_columns(two_teachers, as_faculty):
+    b = as_faculty(2)
+    with raises_sqlstate("42501"):                                           # SEE total comes only from scans
+        b.execute("INSERT INTO enrollment (offering_id, usn, see_marks) VALUES (2, '1RV25WX001', 90)")
+    with raises_sqlstate("42501"):                                           # a class cannot start EL-locked
+        b.execute("INSERT INTO course_offering (course_id, academic_year, term, faculty_id, section, el_locked_at) "
+                  "VALUES (1, '2026-27', 'odd', 2, 'C', now())")
+    b.execute("INSERT INTO enrollment (offering_id, usn) VALUES (2, '1RV25WX001')")   # the allowed columns work
+
+
 def test_another_teacher_cannot_compute_or_analyse(two_teachers, as_faculty):
     b = as_faculty(2)
     with raises_sqlstate("42501"):
