@@ -421,6 +421,7 @@ details.panel[open] > summary { margin-bottom: 16px; }
 .login-card .brand { margin: 0; padding: 0; height: auto; }
 .login-card h1 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .login-card .lead { margin-top: 6px; font-size: 14px; line-height: 20px; }
+.login-back { display: inline-block; margin-bottom: 16px; padding: 4px 0; font-size: 14px; }
 .login-foot { margin-top: 16px; text-align: center; color: var(--faint); font-size: var(--fs-small); }
 
 /* ---------- How the system works ---------- */
