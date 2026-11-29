@@ -1,40 +1,44 @@
-"""What-if runs (PRD FR-6.3, NFR-8): p_persist = false writes only the scenario's results."""
+"""What-if never touches the official results (004_engine.sql, api/services/whatif.py)."""
 
-from decimal import Decimal as D
+from decimal import Decimal
 
+import pytest
 
-def scenario(db, base_config: int = 1, target: int = 80) -> int:
-    db.execute("INSERT INTO app_user (user_id, username, password_hash, role, faculty_id) "
-               "VALUES (1, 'fac', 'x', 'faculty', 1) ON CONFLICT DO NOTHING")
-    return db.execute("""
-        INSERT INTO whatif_scenario (offering_id, base_config_id, created_by, name, target_pct,
-            l3_pct, l2_pct, l1_pct, direct_weight, indirect_weight, co_target_level, po_target_level)
-        VALUES (1, %s, 1, 'what if', %s, 70, 60, 50, 80, 20, 2.0, 2.0) RETURNING scenario_id
-    """, (base_config, target)).fetchone()[0]
+from api.services import whatif
 
 
-def finals(db, scenario_id):
-    return [r[0] for r in db.execute(
-        "SELECT final_level FROM whatif_result WHERE scenario_id = %s ORDER BY co_id", (scenario_id,))]
+def official(db):
+    return (db.execute("SELECT array_agg((co_id, pct_attained, level::int, computed_at)::text ORDER BY co_id) "
+                       "FROM co_attainment WHERE offering_id = 1").fetchone()[0],
+            db.execute("SELECT array_agg((po_id, attainment::numeric)::text ORDER BY po_id) "
+                       "FROM po_attainment WHERE offering_id = 1").fetchone()[0])
 
 
-def test_what_if_writes_only_the_scenario_results(db):
-    sid = scenario(db, target=80)
-    db.execute("CALL sp_compute_attainment(1, NULL, false, %s)", (sid,))
-    # target 80%: only CO1's 48 students (8/10) reach it -> CO1 level 3, CO2 and CO3 level 0
-    assert finals(db, sid) == [D("3.00"), D("0.60"), D("0.40")]
-    assert db.execute("SELECT count(*) FROM whatif_po_result WHERE scenario_id = %s", (sid,)).fetchone()[0] == 2
-    for table in ("co_attainment", "po_attainment", "improvement_action"):
-        assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+def test_lower_thresholds_change_only_the_scenario(db, as_faculty):
+    db.execute("CALL sp_compute_attainment(1)")
+    before = official(db)
+    conn = as_faculty(1)
+    sid = whatif.run(conn, 1, 1, Decimal(50), Decimal(70), Decimal(60), Decimal(40))
+    result = whatif.compare(conn, 1, sid)
+    assert official(db) == before
+    # Target 50 %: CO3 (5 or 6 out of 10) is now attained by everyone -> 100 % -> level 3.
+    co3 = next(c for c in result["cos"] if c["co_number"] == 3)
+    assert (co3["official_level"], co3["whatif_level"]) == (0, 3)
+    assert co3["official_pct"] == Decimal("45.00") and co3["whatif_pct"] == Decimal("100.00")
+    po1 = next(p for p in result["pos"] if p["code"] == "PO1")
+    assert po1["official"] == Decimal("2.17") and po1["whatif"] > po1["official"]
+    assert db.execute("SELECT created_by FROM whatif_scenario WHERE scenario_id = %s", (sid,)).fetchone()[0] == 1
 
 
-def test_what_if_on_another_rule_version(db):
-    db.execute("""
-        INSERT INTO attainment_config (config_id, program_id, target_pct, l3_pct, l2_pct, l1_pct,
-            direct_weight, indirect_weight, co_target_level, po_target_level, valid_from, valid_to)
-        VALUES (2, 1, 60, 70, 60, 50, 80, 20, 2.0, 2.0, '2010-08-01', '2020-08-01');
-        INSERT INTO config_component_weight VALUES (2, 'SEE', 100);
-    """)
-    sid = scenario(db, base_config=2, target=60)        # not the offering's own version
-    db.execute("CALL sp_compute_attainment(1, NULL, false, %s)", (sid,))
-    assert finals(db, sid) == [D("3.00"), D("2.20"), D("0.40")]   # only the SEE tests the COs
+def test_whatif_before_official_results_has_no_official_side(db, as_faculty):
+    conn = as_faculty(1)
+    result = whatif.compare(conn, 1, whatif.run(conn, 1, 1, Decimal(60), Decimal(70), Decimal(60), Decimal(50)))
+    assert [c["whatif_level"] for c in result["cos"]] == [3, 2, 0]
+    assert all(c["official_level"] is None for c in result["cos"])
+    assert db.execute("SELECT count(*) FROM co_attainment").fetchone()[0] == 0
+
+
+def test_thresholds_must_be_in_order(db, as_faculty):
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        whatif.run(as_faculty(1), 1, 1, Decimal(60), Decimal(50), Decimal(60), Decimal(40))
