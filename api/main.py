@@ -1,4 +1,4 @@
-"""FastAPI application.
+"""FastAPI application for faculty members (contract: docs/api.md).
 
   uvicorn api.main:app --reload            API on http://localhost:8000 (docs at /docs)
 The built web app (web/dist) is served from the same origin when present.
@@ -7,17 +7,15 @@ The built web app (web/dist) is served from the same origin when present.
 from contextlib import asynccontextmanager
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 
 from api import config, db
-from api.auth import authenticate, current_user, database, issue_token
-from api.db import User
 from api.errors import database_error
-from api.routers import admin, analytics, ocr, offerings, student, students, survey_forms
+from api.routers import account, el, offerings, results, setup, sittings, students, system
 
 
 @asynccontextmanager
@@ -32,26 +30,22 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
                    allow_headers=["*"])
 
 
-class LoginIn(BaseModel):
-    username: str
-    password: str
+def _field(loc) -> str:
+    parts = [str(p) for p in loc if p not in ("body", "query", "path")]
+    return " > ".join(parts)
 
 
-@app.post("/api/auth/login")
-def login(body: LoginIn, dbname=Depends(database)):
-    user = authenticate(body.username.strip().lower(), body.password, dbname)
-    if not user:
-        raise HTTPException(401, "Wrong username or password")
-    return {"token": issue_token(user), "user": user.__dict__}
+@app.exception_handler(RequestValidationError)
+async def bad_input(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """400 with a plain sentence about the first problem (docs/api.md: errors are {"detail": ...})."""
+    first = exc.errors()[0] if exc.errors() else {}
+    where = _field(first.get("loc", ()))
+    what = str(first.get("msg", "invalid value")).removeprefix("Value error, ")
+    return JSONResponse({"detail": f"{where}: {what}" if where else what}, status_code=400)
 
 
-@app.get("/api/auth/me")
-def me(user: User = Depends(current_user)):
-    return user.__dict__
-
-
-for r in (offerings.router, ocr.router, survey_forms.router, students.router, analytics.router, admin.router, student.router):
-    app.include_router(r)
+for r in (account, offerings, setup, sittings, el, results, students, system):
+    app.include_router(r.router)
 
 DIST = config.ROOT / "web" / "dist"
 if DIST.exists():

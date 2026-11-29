@@ -1,12 +1,12 @@
-"""Course-file report as a PDF (phase 10, FR-6.6).
+"""Course file as a PDF: what a faculty member files for one class at the end of the term.
 
-One PDF per offering, built only from what the database holds: the rule version used, the
-assessments, CO attainment (direct, survey, final) with a chart, PO attainment with a chart, the
-COs below target with their likely upstream causes, how many students are below target, the
-improvement actions, and each student's final marks (best two CIEs, EL, SEE). Drawn with PyMuPDF (already used for OCR). Text uses FiraGO, an open-licence
-Unicode font from pymupdf-fonts, embedded in the PDF, so CO statements, names and actions with
+Built only from what the database holds, in this order: a cover block (course, code, section, term,
+faculty), the course outcomes with their Bloom levels, the CO-PO map, CO attainment (level against
+target), PO attainment, the COs below target with their likely reasons, and a summary of the final
+marks (students per band). Drawn with PyMuPDF (already used for OCR) in one font family, FiraGO, an
+open-licence Unicode font from pymupdf-fonts embedded in the PDF, so CO statements and names with
 symbols (>=), curly quotes or Devanagari come out as written; a character FiraGO lacks is shown as
-"?". The layout is plain and fixed; a college template can replace `render` without touching `gather`.
+"?". Every page carries the course and a page number.
 """
 
 from datetime import datetime, timezone
@@ -38,53 +38,53 @@ def _length(text: str, font: str, size: float) -> float:
 
 
 class NoResults(ValueError):
-    """The offering has no computed attainment to report."""
+    """The class has no computed attainment to report."""
 
 
 # ---------------------------------------------------------------- data
 
+TYPE_LABEL = {"QUIZ": "quiz", "TEST": "test", "SEE": "SEE"}
+BANDS = ((90, "90-100"), (80, "80-89"), (70, "70-79"), (60, "60-69"), (50, "50-59"), (40, "40-49"),
+         (0, "Below 40"))
+
+
 def gather(conn, offering_id: int) -> dict:
-    """Everything the report shows, read through the caller's session (RLS applies)."""
-    from api.routers.offerings import attainment, final_marks
+    """Everything the report shows, read through the caller's session (row-level security applies)."""
+    from api.services import results as res
 
     head = conn.execute("""
-        SELECT o.offering_id, c.code, c.title, c.semester, o.academic_year, o.term, o.section, f.name AS faculty,
+        SELECT o.offering_id, c.code, c.title, c.semester, c.credits, o.academic_year, o.term, o.section,
+               f.name AS faculty, f.designation, d.name AS department,
                (SELECT count(*) FROM enrollment e WHERE e.offering_id = o.offering_id) AS enrolled
-        FROM course_offering o JOIN course c USING (course_id) JOIN faculty f ON f.faculty_id = o.faculty_id
-        WHERE o.offering_id = %s AND fn_can_view_offering(o.offering_id)""", (offering_id,)).fetchone()
+        FROM course_offering o JOIN course c USING (course_id)
+        JOIN faculty f ON f.faculty_id = o.faculty_id JOIN department d ON d.dept_id = f.dept_id
+        WHERE o.offering_id = %s""", (offering_id,)).fetchone()
     if not head:
-        raise LookupError("Offering not found")
-    att = attainment(conn, offering_id)
-    if not att["cos"]:
-        raise NoResults("Compute attainment first; the course file reports the computed results")
-    config_id = att["cos"][0]["config_id"]
-    rules = conn.execute("""
-        SELECT c.*, (SELECT string_agg(replace(replace(replace(component::text, 'CIE_THEORY', 'CIE theory'),
-                                                             'CIE_QUIZ', 'CIE quiz'), '_', ' ')
-                                     || ' ' || round(weight_pct)::text, ', '
-                                     ORDER BY array_position(ARRAY['CIE_THEORY','CIE_QUIZ','EL','SEE']::assessment_component[], component))
-                     FROM config_component_weight w WHERE w.config_id = c.config_id) AS components
-        FROM attainment_config c WHERE c.config_id = %s""", (config_id,)).fetchone()
-    assessments = conn.execute("""
-        SELECT a.name, a.type, a.max_marks, a.locked_at,
-               (SELECT count(*) FROM assessment_question q WHERE q.assessment_id = a.assessment_id) AS questions
-        FROM assessment a WHERE a.offering_id = %s
-        ORDER BY a.cie_no NULLS LAST,
-                 array_position(ARRAY['CIE_QUIZ','CIE_THEORY','EL','SEE']::assessment_component[], a.type), a.name""",
-                               (offering_id,)).fetchall()
+        raise LookupError("Class not found")
+    att = res.results(conn, offering_id)
+    if not att["computed"]:
+        raise NoResults("Compute the results first; the course file reports the computed results.")
+    rules = att["rules"]
     below_target = {r["co_id"]: r["n"] for r in conn.execute("""
         SELECT s.co_id, count(*) FILTER (WHERE s.pct < %s) AS n
-        FROM student_co_score s WHERE s.offering_id = %s GROUP BY s.co_id""", (rules["target_pct"], offering_id))}
-    weak = [c for c in att["cos"] if float(c["final_level"]) < float(c["target"])]
-    causes = {}
-    for c in weak:
-        rows = conn.execute("SELECT * FROM fn_root_cause(%s, %s) WHERE passes ORDER BY likely_cause_rank LIMIT 2",
-                            (offering_id, c["co_id"])).fetchall()
-        causes[c["co_id"]] = rows
-    actions = [a for a in att["actions"] if a["offering_id"] == offering_id]
-    return {"head": head, "rules": rules, "assessments": assessments, "cos": att["cos"], "pos": att["pos"],
-            "map": att["map"], "weak": weak, "causes": causes, "below_target": below_target, "actions": actions,
-            "final": final_marks(conn, offering_id), "generated": datetime.now(timezone.utc)}
+        FROM student_co_score_by_config s WHERE s.offering_id = %s AND s.config_id = %s GROUP BY s.co_id""",
+                                                             (rules["target_pct"], offering_id, rules["config_id"]))}
+    return {"head": head, "rules": rules, "cos": att["cos"], "pos": att["pos"], "map": att["map"],
+            "weak": [c for c in att["cos"] if not c["met"]], "below_target": below_target,
+            "computed_at": att["computed_at"], "bands": bands(res.final_marks(conn, offering_id)),
+            "generated": datetime.now(timezone.utc)}
+
+
+def bands(final: list[dict]) -> dict:
+    """Students per band of the final total (as a % of the marks counted so far)."""
+    counts = {label: 0 for _, label in BANDS}
+    for st in final:
+        if st["total"] is None or not st["out_of"]:
+            continue
+        pct = 100 * float(st["total"]) / float(st["out_of"])
+        counts[next(label for low, label in BANDS if pct >= low)] += 1
+    complete = all(st["out_of"] is not None and float(st["out_of"]) >= 100 for st in final)
+    return {"counts": counts, "students": sum(counts.values()), "complete": complete}
 
 
 # ---------------------------------------------------------------- layout
@@ -137,6 +137,24 @@ class _Writer:
         self.text(s, 13, BOLD, gap=2)
         self.page.draw_line((MARGIN, self.y), (A4_W - MARGIN, self.y), color=RULE, width=0.6)
         self.y += 8
+
+    def box(self, rows: list[tuple[str, str]], size: float = 10.0):
+        """A framed two-column block (label, value), used for the cover."""
+        label_w = 130.0
+        width = A4_W - 2 * MARGIN
+        lines = [_wrap(v, width - label_w - 16, size) or [""] for _, v in rows]
+        h = sum(len(ls) for ls in lines) * size * 1.5 + 16
+        self.need(h)
+        top = self.y
+        self.page.draw_rect(fitz.Rect(MARGIN, top, A4_W - MARGIN, top + h), color=RULE, fill=LIGHT, width=0.8)
+        y = top + 8
+        for (label, _), ls in zip(rows, lines):
+            self.page.insert_text((MARGIN + 10, y + size), _clean(label, BOLD), fontsize=size, fontname=BOLD,
+                                  color=MUTED)
+            for ln in ls:
+                self.page.insert_text((MARGIN + label_w, y + size), ln, fontsize=size, fontname=FONT, color=INK)
+                y += size * 1.5
+        self.y = top + h + 8
 
     def table(self, cols: list[tuple[str, float, str]], rows: list[list[str]], size=8.5):
         """cols: (header, width share, 'l' or 'r'). Long cells wrap; the header repeats on a new page."""
@@ -206,105 +224,123 @@ class _Writer:
         return self.doc.tobytes(deflate=True, garbage=3)
 
 
-def render(d: dict) -> bytes:
-    h, r = d["head"], d["rules"]
-    term = "odd" if h["term"] == "odd" else "even"
-    title = f"{h['code']} {h['title']} - course file, {h['academic_year']} {term} term, section {h['section']}"
-    w = _Writer(title)
-    w.text(f"{h['code']} {h['title']}", 18, BOLD, gap=2)
-    w.text(f"Course file - {h['academic_year']}, {term} term, section {h['section']} - {h['faculty']} - "
-           f"{h['enrolled']} students", 10.5, color=MUTED, gap=2)
-    w.text(f"Generated {d['generated']:%d %b %Y, %H:%M} UTC from the computed results "
-           f"({d['cos'][0]['computed_at']:%d %b %Y}) by the CO-PO Attainment System.", 8.5, color=MUTED, gap=10)
+def _weights(r: dict) -> str:
+    order = list(TYPE_LABEL)
+    w = r["component_weights"] or {}
+    ranked = sorted(w.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order))
+    return ", ".join(f"{TYPE_LABEL.get(k, k)} {v}%" for k, v in ranked)
 
-    w.heading("Rules used")
-    w.text(f"Rule version {r['config_id']} (valid from {r['valid_from']:%d %b %Y}). A student attains a CO with a score "
-           f"of at least {_fmt(r['target_pct'], 0)}%. Level 3 if at least {_fmt(r['l3_pct'], 0)}% of students attain it, "
-           f"2 if {_fmt(r['l2_pct'], 0)}%, 1 if {_fmt(r['l1_pct'], 0)}%, else 0. Final level = "
-           f"{_fmt(r['direct_weight'], 0)}% direct + {_fmt(r['indirect_weight'], 0)}% survey. "
-           f"Targets: CO {_fmt(r['co_target_level'])}, PO {_fmt(r['po_target_level'])}. "
-           f"CO score weights: {r['components']} (experiential learning is not part of CO attainment). "
-           f"Each student's best {r['cie_best_of']} CIEs count (a CIE is its quiz and test together).", 9.5)
 
-    w.heading("Assessments")
-    w.table([("Assessment", 0.34, "l"), ("Component", 0.22, "l"), ("Questions", 0.12, "r"), ("Max marks", 0.14, "r"),
-             ("Locked", 0.18, "r")],
-            [[a["name"], a["type"].replace("_", " ").title().replace("Cie", "CIE").replace("See", "SEE").replace("El", "EL"),
-              str(a["questions"]), _fmt(a["max_marks"], 0), f"{a['locked_at']:%d %b %Y}" if a["locked_at"] else "open"]
-             for a in d["assessments"]])
+def _cover(w: _Writer, d: dict) -> None:
+    h = d["head"]
+    rows = [("Course", f"{h['title']} ({h['code']})"),
+            ("Semester and credits", f"Semester {h['semester']}, {_fmt(h['credits'], 1)} credits"),
+            ("Term", f"{h['academic_year']}, {h['term']} term, section {h['section']}"),
+            ("Faculty", f"{h['faculty']}, {h['designation']}"),
+            ("Department", h["department"]),
+            ("Students", str(h["enrolled"]))]
+    w.text("Course file", 20, BOLD, color=ACCENT, gap=2)
+    w.text(f"{h['code']} {h['title']}", 13, BOLD, gap=8)
+    w.box(rows)
+    w.text(f"Results computed on {d['computed_at']:%d %b %Y}. Prepared on {d['generated']:%d %b %Y}.",
+           8.5, color=MUTED, gap=6)
 
+
+def _rules(w: _Writer, r: dict) -> None:
+    w.heading("How the levels are worked out")
+    w.text(f"A student attains a CO with a score of at least {_fmt(r['target_pct'], 0)}% on the questions that test it "
+           f"(weights: {_weights(r)}; each student's best {r['cie_best_of']} CIEs count). A CO is at level 3 when at "
+           f"least {_fmt(r['l3_pct'], 0)}% of the class attains it, level 2 at {_fmt(r['l2_pct'], 0)}%, level 1 at "
+           f"{_fmt(r['l1_pct'], 0)}%, otherwise 0. A PO's value is the average of its COs' levels weighted by the "
+           f"CO-PO strength. Targets: level {_fmt(r['co_target_level'])} for a CO and {_fmt(r['po_target_level'])} "
+           "for a PO.", 9.5)
+
+
+def _outcomes(w: _Writer, cos: list[dict]) -> None:
+    w.heading("Course outcomes")
+    w.table([("CO", 0.08, "l"), ("Statement", 0.74, "l"), ("Bloom level", 0.18, "r")],
+            [[f"CO{c['co_number']}", c["statement"], f"L{c['bloom_level']}"] for c in cos])
+
+
+def _co_po_map(w: _Writer, cos: list[dict], co_map: list[dict]) -> None:
+    w.heading("CO-PO map")
+    codes = list(dict.fromkeys(m["code"] for m in co_map))
+    if not codes:
+        w.text("No CO is mapped to a PO.", 9.5)
+        return
+    cell = {(m["co_number"], m["code"]): str(m["strength"]) for m in co_map}
+    share = 0.9 / len(codes)
+    w.table([("CO", 0.1, "l")] + [(code, share, "r") for code in codes],
+            [[f"CO{c['co_number']}"] + [cell.get((c["co_number"], code), "-") for code in codes] for c in cos])
+    w.text("3 = strong, 2 = moderate, 1 = slight link; - = not mapped.", 7.5, color=MUTED, gap=6)
+
+
+def _co_attainment(w: _Writer, cos: list[dict]) -> None:
     w.heading("CO attainment")
-    w.table([("CO", 0.07, "l"), ("Statement", 0.37, "l"), ("Attained", 0.11, "r"), ("Direct", 0.09, "r"),
-             ("Survey", 0.09, "r"), ("Final", 0.09, "r"), ("Target", 0.09, "r"), ("Met", 0.09, "l")],
-            [[f"CO{c['co_number']}", c["statement"], f"{_fmt(c['pct_attained'], 1)}%", str(c["direct_level"]),
-              str(c["indirect_level"]), _fmt(c["final_level"]), _fmt(c["target"]),
-              "yes" if float(c["final_level"]) >= float(c["target"]) else "no"] for c in d["cos"]])
-    w.bars([(f"CO{c['co_number']}", float(c["final_level"]), float(c["target"])) for c in d["cos"]],
-           caption="Final CO level (0-3); the dashed mark is the target. Teal meets the target, orange does not.")
+    w.table([("CO", 0.1, "l"), ("Students", 0.15, "r"), ("Attained the CO", 0.22, "r"), ("Level", 0.15, "r"),
+             ("Target", 0.15, "r"), ("Target met", 0.23, "r")],
+            [[f"CO{c['co_number']}", str(c["students"]), f"{_fmt(c['pct_attained'], 1)}%", str(c["level"]),
+              _fmt(c["target"]), "Yes" if c["met"] else "No"] for c in cos])
+    w.bars([(f"CO{c['co_number']}", float(c["level"]), float(c["target"])) for c in cos],
+           caption="CO level (0-3); the dashed mark is the target. Teal meets the target, orange does not.")
 
-    if any(c["respondents"] for c in d["cos"]):
-        w.heading("Course-exit survey")
-        w.table([("CO", 0.15, "l"), ("Respondents", 0.25, "r"), ("Favourable ratings", 0.3, "r"), ("Survey level", 0.3, "r")],
-                [[f"CO{c['co_number']}", str(c["respondents"] or 0), f"{_fmt(c['pct_favourable'], 1)}%",
-                  str(c["indirect_level"])] for c in d["cos"]])
 
+def _po_attainment(w: _Writer, pos: list[dict]) -> None:
     w.heading("PO attainment")
-    mapped = {}
-    for m in d["map"]:
-        mapped.setdefault(m["po_id"], []).append(m)
-    co_no = {c["co_id"]: c["co_number"] for c in d["cos"]}
-    w.table([("PO", 0.1, "l"), ("Statement", 0.42, "l"), ("Mapped COs (strength)", 0.24, "l"), ("Value", 0.12, "r"),
-             ("Target", 0.12, "r")],
-            [[p["code"], p["statement"], ", ".join(f"CO{co_no.get(m['co_id'], '?')} ({m['strength']})"
-                                                   for m in mapped.get(p["po_id"], [])),
-              _fmt(p["attainment"]), _fmt(p["target"])] for p in d["pos"]])
-    w.bars([(p["code"], float(p["attainment"]), float(p["target"])) for p in d["pos"]],
-           caption="PO value for this offering (0-3); the dashed mark is the target.")
+    w.table([("PO", 0.1, "l"), ("Statement", 0.52, "l"), ("Value", 0.12, "r"), ("Target", 0.12, "r"),
+             ("Target met", 0.14, "r")],
+            [[p["code"], p["statement"], _fmt(p["attainment"]), _fmt(p["target"]), "Yes" if p["met"] else "No"]
+             for p in pos])
+    w.bars([(p["code"], float(p["attainment"]), float(p["target"])) for p in pos],
+           caption="PO value for this class (0-3); the dashed mark is the target.")
 
+
+def _below_target(w: _Writer, d: dict) -> None:
+    r = d["rules"]
     w.heading("COs below target")
     if not d["weak"]:
         w.text("Every CO met its target.", 9.5)
+        return
+    indent = {"x": MARGIN + 12, "width": A4_W - 2 * MARGIN - 12, "gap": 2}
     for c in d["weak"]:
         n = d["below_target"].get(c["co_id"], 0)
-        w.text(f"CO{c['co_number']}: final level {_fmt(c['final_level'])} against a target of {_fmt(c['target'])}; "
+        w.text(f"CO{c['co_number']}: level {c['level']} against a target of {_fmt(c['target'])}; "
                f"{n} of {c['students']} students scored below {_fmt(r['target_pct'], 0)}%.", 9.5, BOLD, gap=2)
-        causes = d["causes"].get(c["co_id"], [])
-        if causes:
-            for k in causes:
-                w.text(f"Likely upstream cause: {k['up_course_code']} CO{k['up_co_number']} ({k['up_statement']}), "
-                       f"{k['depth']} step{'s' if k['depth'] > 1 else ''} back, correlation r = {_fmt(k['correlation'])} over "
-                       f"{k['n']} students.", 9, x=MARGIN + 12, width=A4_W - 2 * MARGIN - 12, gap=2)
-        else:
-            w.text("No upstream CO shows a strong enough link to name a likely cause.", 9, color=MUTED,
-                   x=MARGIN + 12, width=A4_W - 2 * MARGIN - 12, gap=2)
+        for k in c["likely_causes"]:
+            w.text(f"Likely reason: weak {k['course_code']} CO{k['co_number']} ({k['statement']}); students who "
+                   f"scored low there also scored low here (r = {_fmt(k['correlation'])}, {k['n']} students).",
+                   9, **indent)
+        if not c["likely_causes"]:
+            w.text("No earlier course outcome shows a strong enough link to name a likely reason.", 9,
+                   color=MUTED, **indent)
         w.y += 4
-    w.text("Root-cause findings are correlations between the same students' scores, evidence for review rather than proof.",
-           7.5, color=MUTED, gap=6)
+    w.text("Likely reasons come from how the same students scored in earlier courses; they are pointers for "
+           "review, not proof.", 7.5, color=MUTED, gap=6)
 
-    f = d["final"]
-    if f["students"] and f["weights"]:
-        wt = f["weights"]
-        w.heading("Final marks")
-        w.text(f"Out of 100: average of the best {f['best_of']} CIEs x {_fmt(wt['cie'], 0)} + EL x {_fmt(wt['el'], 0)} "
-               f"+ SEE x {_fmt(wt['see'], 0)}, each as a share of its maximum. AB counts as zero.", 9)
 
-        def pct(v):
-            return "-" if v is None else f"{float(v):.1f}"
+def _final_summary(w: _Writer, d: dict) -> None:
+    b, r = d["bands"], d["rules"]
+    w.heading("Final marks")
+    w.text(f"Final total out of 100: best {r['cie_best_of']} CIEs {_fmt(r['total_cie_weight'], 0)}, EL "
+           f"{_fmt(r['total_el_weight'], 0)}, SEE {_fmt(r['total_see_weight'], 0)}. Absent counts as zero.", 9.5)
+    if not b["complete"]:
+        w.text("Some marks are not in yet, so totals are shown as a share of the marks counted so far.", 8.5,
+               color=MUTED)
+    total = b["students"] or 1
+    w.table([("Final total (%)", 0.4, "l"), ("Students", 0.3, "r"), ("Share of class", 0.3, "r")],
+            [[label, str(n), f"{100 * n / total:.0f}%"] for label, n in b["counts"].items()]
+            + [["All students", str(b["students"]), "100%" if b["students"] else "-"]])
 
-        def part(got, mx):
-            return "-" if mx is None else f"{float(got):g}/{float(mx):g}"
 
-        w.table([("USN", 0.16, "l"), ("CIE 1 %", 0.1, "r"), ("CIE 2 %", 0.1, "r"), ("CIE 3 %", 0.1, "r"),
-                 ("Dropped", 0.1, "l"), ("EL", 0.1, "r"), ("SEE", 0.12, "r"), ("Total", 0.11, "r"), ("Of", 0.11, "r")],
-                [[st["usn"], pct(st["cie1"]), pct(st["cie2"]), pct(st["cie3"]),
-                  ", ".join(f"CIE {n}" for n in st["dropped"]) or "-", part(st["el"], st["el_max"]),
-                  part(st["see"], st["see_max"]), _fmt(st["total"], 1), _fmt(st["out_of"], 0)] for st in f["students"]],
-                size=8)
-
-    w.heading("Improvement actions")
-    if d["actions"]:
-        w.table([("CO", 0.08, "l"), ("Action", 0.58, "l"), ("Source", 0.14, "l"), ("Status", 0.2, "l")],
-                [[f"CO{a['co_number']}", a["description"], a["source"], a["status"]] for a in d["actions"]])
-    else:
-        w.text("No improvement actions were recorded for this offering.", 9.5)
+def render(d: dict) -> bytes:
+    h = d["head"]
+    w = _Writer(f"{h['code']} {h['title']} - course file - {h['academic_year']} {h['term']} term, section {h['section']}")
+    _cover(w, d)
+    _rules(w, d["rules"])
+    _outcomes(w, d["cos"])
+    _co_po_map(w, d["cos"], d["map"])
+    _co_attainment(w, d["cos"])
+    _po_attainment(w, d["pos"])
+    _below_target(w, d)
+    _final_summary(w, d)
     return w.finish()

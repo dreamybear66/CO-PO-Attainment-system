@@ -15,7 +15,7 @@
 --   Innovation          whatif_scenario, whatif_result, whatif_po_result, early_warning_run,
 --                       early_warning
 --   Integrity           audit_outbox, audit_anchor, db_activity
--- The audit trail itself lives in MongoDB (audit_log), hash-chained; see 008_audit.sql.
+-- The audit trail itself lives in MongoDB (audit_log), hash-chained; see 006_audit.sql.
 
 -- btree_gist backs the attainment_config EXCLUDE constraint. scripts/setup_db.py installs it as
 -- superuser into its own schema, which `migrate --reset` (DROP SCHEMA public) does not touch.
