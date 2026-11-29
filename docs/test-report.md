@@ -6,8 +6,8 @@ Run on 29 Nov 2026 on `feat/faculty-redesign` (faculty-only design, 7 migrations
 .venv\Scripts\python.exe -m pytest -q -rA -p no:cacheprovider
 ```
 
-**111 passed, 0 failed, 0 skipped, 0 errors** (`111 passed in 108.31s (0:01:48)`, rerun on 29 Nov 2026 after the CIE-marks fix and the course check on scans;
-identical run that printed the timing line). The suite runs against the separate test database
+**111 passed, 0 failed, 0 skipped, 0 errors** (`111 passed in 108.31s (0:01:48)`, rerun on 29 Nov 2026 after the CIE-marks fix and the course check on scans).
+The suite runs against the separate test database
 `copo_test`, which it migrates once and re-seeds with the worked example
 (`db/seed/worked_example.sql`) before every test; the demo database `copo` is not touched.
 
