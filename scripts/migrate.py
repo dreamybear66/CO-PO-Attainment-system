@@ -63,8 +63,9 @@ def apply(dbname: str | None = None, *, reset: bool = False, until: str | int | 
 
 
 def truncate_all(conn) -> None:
-    """Empty every table except schema_migrations and restart their sequences, then refresh the
-    materialized views so they stop showing the removed rows. Used by datagen --reset and tests.
+    """Empty every table except schema_migrations and restart their sequences, then refresh any
+    materialized views (the current schema has none) so they stop showing the removed rows. Used by
+    datagen --reset and tests.
     `conn` is a connection (any row factory) or a cursor."""
     if hasattr(conn, "cursor"):
         conn = conn.cursor(row_factory=tuple_row)

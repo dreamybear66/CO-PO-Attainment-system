@@ -2,9 +2,9 @@
 
 Roles
   copo_owner        LOGIN, owns every object; used by migrations and background jobs
-  copo_api          LOGIN NOINHERIT, member of each group role WITH INHERIT FALSE, SET TRUE;
-                    the API switches to one group role per request
-  copo_admin, copo_faculty, copo_coordinator, copo_student   NOLOGIN group roles
+  copo_api          LOGIN NOINHERIT, member of copo_faculty WITH INHERIT FALSE, SET TRUE;
+                    the API switches to it per request (SET LOCAL ROLE copo_faculty)
+  copo_faculty      NOLOGIN group role: every signed-in user is a faculty member
 
 Usage:  python -m scripts.setup_db [--database NAME]
 """
@@ -16,7 +16,7 @@ from psycopg import sql
 
 from api import config
 
-GROUP_ROLES = ("copo_admin", "copo_faculty", "copo_coordinator", "copo_student")
+GROUP_ROLES = ("copo_faculty",)
 
 
 def ensure_login_role(cur, name: str, password: str, *, inherit: bool) -> None:

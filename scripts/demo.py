@@ -1,23 +1,23 @@
 """Build the full demo database from scratch.
 
-  reset schema -> all migrations -> synthetic data -> survey ETL -> compute every offering
+  reset schema -> all migrations -> synthetic data -> compute every finished class
   -> chain the audit outbox -> anchor -> verify
 
-DEMO_STUDENT_EMAIL in .env (optional) gives one demo student, DEMO_STUDENT_USN (default
-1RV23IS010), that college email instead of the generated one, so a real Google account can answer
-that student's course-exit survey (offering 169, IS351 2025-26 section A, taught by fac07).
+The synthetic data comes from the data generator (`python -m datagen.generate --reset`), run as its
+own process so this script does not depend on its internals.
 
 Usage:  python -m scripts.demo
 """
 
+import subprocess
+import sys
 import time
 
 import psycopg
 
 from api import config
-from api.jobs import audit, etl
+from api.jobs import audit
 from api.mongo import get_db, reset_collections
-from datagen import generate
 from scripts import migrate
 
 
@@ -28,33 +28,19 @@ def step(label, fn):
     return result
 
 
+def generate() -> None:
+    subprocess.run([sys.executable, "-m", "datagen.generate", "--reset"], cwd=config.ROOT, check=True)
+
+
 def main() -> None:
-    demo_password = config._env("DEMO_PASSWORD")
-    hash_key = config.survey_hash_secret().encode()
     step("migrations", lambda: len(migrate.apply(reset=True)))
     mongo = get_db()
     # A new dataset starts a new audit chain. reset_collections recreates the indexes the writer
     # relies on (unique seq) after dropping.
-    reset_collections(mongo, "survey_responses", "audit_log")
-    b = generate.Builder(2026, hash_key)
-
-    def load():
-        b.master()
-        batches = b.students()
-        b.offerings(batches)
-        b.users(batches, demo_password)
-        generate.load(b, None, mongo, reset=False)
-
-    step("synthetic data", load)
-    demo_email = config._env("DEMO_STUDENT_EMAIL", allow_empty=True).strip().lower()
-    if demo_email:
-        usn = config._env("DEMO_STUDENT_USN", "1RV23IS010").strip().upper()
-        with psycopg.connect(config.owner_dsn()) as pg:
-            pg.execute("UPDATE student SET email = %s WHERE usn = %s", (demo_email, usn))
-        print(f"{'demo student email':<28} set for {usn}")
+    reset_collections(mongo, "audit_log")
+    step("synthetic data", generate)
     with psycopg.connect(config.owner_dsn(), autocommit=True) as pg:
-        step("survey ETL", lambda: etl.run_survey_etl(pg, mongo))
-        step("compute all offerings", lambda: pg.execute("CALL sp_compute_all()") and None)
+        step("compute finished classes", lambda: pg.execute("CALL sp_compute_all()") and None)
         step("audit chain", lambda: audit.drain_outbox(pg, mongo, batch=20000))
         step("anchor", lambda: audit.anchor(pg, mongo))
         step("verify", lambda: audit.verify(pg, mongo))
