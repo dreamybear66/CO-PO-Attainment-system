@@ -141,24 +141,6 @@ function useCrossfade(count: number) {
   return on
 }
 
-function ScanClip() {
-  const ref = useRef<HTMLVideoElement>(null)
-  useEffect(() => {
-    const v = ref.current
-    if (!v) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.pause(); return }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause() })
-    io.observe(v)
-    return () => io.disconnect()
-  }, [])
-  return (
-    <video ref={ref} muted loop playsInline preload="metadata" width={854} height={480} aria-hidden="true"
-           poster={`${P}document-scanning-action-video-with-document-scanner-poster.jpg`}>
-      <source src={`${P}document-scanning-action-video-with-document-scanner.webm`} type="video/webm" />
-    </video>
-  )
-}
-
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null)
   useLandingPage(root)
@@ -199,20 +181,6 @@ export default function Landing() {
               papers; it works out CO and PO attainment, finds the students who need help and writes the course file.
             </p>
           </div>
-          <ul className="lp-hero__cards" data-load style={{ '--d': '520ms' } as CSSProperties}>
-            <li>
-              <a className="lp-card" href="#how">
-                <div className="lp-card__pic lp-duo"><img src={`${P}document-scanning-action-video-with-document-scanner-poster.jpg`} alt="" width={854} height={480} /></div>
-                <span className="lp-card__bar">How the system works<span className="arr" aria-hidden="true">→</span></span>
-              </a>
-            </li>
-            <li>
-              <a className="lp-card" href="#marks">
-                <div className="lp-card__pic lp-duo"><img src={`${P}ncea-exam-papers.jpg`} alt="" width={1600} height={1200} /></div>
-                <span className="lp-card__bar">Work out final marks<span className="arr" aria-hidden="true">→</span></span>
-              </a>
-            </li>
-          </ul>
         </section>
 
         <section id="how" className="lp-sec lp-wrap" aria-labelledby="how-title">
@@ -239,8 +207,8 @@ export default function Landing() {
               <div className="lp-ex">
                 <p className="lp-ask" data-reveal>Then scan each paper.</p>
                 <div className="lp-call" data-reveal style={i(1)}>
-                  <span className="who">You feed the stack through the department scanner and upload one PDF</span>
-                  <ScanClip />
+                  <span className="who">You upload one scanned PDF for the sitting</span>
+                  <p>Page 1 is the question paper, then one cover page per student with the marks table.</p>
                 </div>
                 <div className="lp-resp" data-reveal style={i(2)}><OcrFragment /></div>
               </div>
@@ -392,7 +360,6 @@ export default function Landing() {
             <li>Pictures, via Wikimedia Commons</li>
             <li><a href="https://commons.wikimedia.org/wiki/File:RV_College_Admin_block.JPG">RV College Admin block</a> and <a href="https://commons.wikimedia.org/wiki/File:RV_College_Campus.JPG">RV College Campus</a> by Rvian00, CC BY-SA 3.0, recoloured</li>
             <li><a href="https://commons.wikimedia.org/wiki/File:NCEA_exam_papers.JPG">NCEA exam papers</a> by Gabriel Pollard, CC BY-SA 2.5, recoloured</li>
-            <li><a href="https://commons.wikimedia.org/w/index.php?curid=26984619">Document scanning with a ScanSnap S1500</a> by Ucheniitza, CC BY-SA 3.0, recoloured still</li>
           </ul>
         </div>
         <div>
