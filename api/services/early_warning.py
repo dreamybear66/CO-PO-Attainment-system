@@ -15,7 +15,7 @@ The whole-stage score is not a separate feature: it overlaps the CO score so muc
 came out with the wrong sign, which would make the reasons shown to teachers contradictory.
 
 A student is flagged when the predicted chance of missing the CO reaches the rule version's
-ew_flag_prob (default 0.5). The reasons shown are the features that pushed the chance up most.
+ew_flag_prob (default 0.35, chosen 29 Nov 2026 to meet the 60% recall and precision goal). The reasons shown are the features that pushed the chance up most.
 Advisory only: nothing is written to the official result tables.
 
 Training reads other teachers' finished offerings, so it runs on an owner connection; only the

@@ -245,7 +245,7 @@ CREATE TABLE attainment_config (
     rc_min_r              numeric(3,2) NOT NULL DEFAULT 0.40 CHECK (rc_min_r BETWEEN 0 AND 1),
     rc_max_depth          smallint     NOT NULL DEFAULT 3    CHECK (rc_max_depth BETWEEN 1 AND 5),
     rc_depth_decay        numeric(3,2) NOT NULL DEFAULT 0.80 CHECK (rc_depth_decay > 0 AND rc_depth_decay <= 1),
-    ew_flag_prob          numeric(4,3) NOT NULL DEFAULT 0.5  CHECK (ew_flag_prob > 0 AND ew_flag_prob < 1),
+    ew_flag_prob          numeric(4,3) NOT NULL DEFAULT 0.35 CHECK (ew_flag_prob > 0 AND ew_flag_prob < 1),
     ocr_review_confidence numeric(3,2) NOT NULL DEFAULT 0.90 CHECK (ocr_review_confidence > 0 AND ocr_review_confidence <= 1),
     valid_from            date NOT NULL,
     valid_to              date,
